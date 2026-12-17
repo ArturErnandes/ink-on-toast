@@ -5,11 +5,13 @@ COPY requirements/common.txt requirements/migrate.txt requirements/
 RUN python -m pip install --no-cache-dir -r requirements/migrate.txt && python -m pip check
 
 FROM base AS checks
-COPY requirements/dev.txt requirements/
+COPY requirements/edition.txt requirements/dev.txt requirements/
 RUN python -m pip install --no-cache-dir -r requirements/dev.txt && python -m pip check
 COPY alembic.ini pyproject.toml ./
 COPY backend/ backend/
 COPY tests/ tests/
+COPY examples/002/ examples/002/
+COPY schemas/issue.schema.json schemas/
 USER 10001:10001
 ENV RUFF_CACHE_DIR=/tmp/ruff MYPY_CACHE_DIR=/tmp/mypy
 CMD ["sh", "-ec", "ruff check . && ruff format --check . && mypy && pytest -o cache_dir=/tmp/pytest"]

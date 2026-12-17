@@ -8,6 +8,13 @@
 !backend/**
 !tests/
 !tests/**
+!examples/
+!examples/002/
+!examples/002/issue.json
+!examples/002/art/
+!examples/002/art/wisdom.svg
+!schemas/
+!schemas/issue.schema.json
 **/__pycache__/
 **/*.py[cod]
 **/.env*

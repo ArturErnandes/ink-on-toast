@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.0",
+  "number": 2,
+  "date": "2026-12-17",
+  "format": "weekly",
+  "language": "ru",
+  "period": {
+    "start": "2026-12-11T00:00:00+03:00",
+    "end": "2026-12-17T08:00:00+03:00"
+  },
+  "sections": [
+    {
+      "title": "Главная цифра",
+      "story_ids": ["agents"]
+    },
+    {
+      "title": "Коротко",
+      "story_ids": ["agent-mail", "copilot", "duplex"]
+    },
+    {
+      "title": "Второй взгляд",
+      "subtitle": "Три сюжета недели",
+      "intro": "Как узнали Уиздом по кольцу, что собрал Роб Майлз и сколько весит рабочий стол.",
+      "story_ids": ["wisdom", "cyberdecks", "pi-os"]
+    }
+  ],
+  "stories": {
+    "agents": {
+      "role": "lead",
+      "topic": "ИИ на работе",
+      "headline": "Агенты обошли чат",
+      "deck": "В ноябре агенты OpenAI написали для компаний в три с лишним раза больше текста, чем ChatGPT. Ещё в мае чат был впереди.",
+      "source_ids": ["openai-report"],
+      "blocks": [
+        {
+          "type": "share",
+          "dataset_id": "agent-share",
+          "point_id": "nov-2026",
+          "label": "У агентов",
+          "remainder_label": "У чата",
+          "caption": "выходных токенов создали агенты в ноябре 2026 года"
+        },
+        {"type": "heading", "text": "Что считали"},
+        {
+          "type": "paragraph",
+          "text": "Токен — фрагмент текста. В коротком ответе чата может быть несколько токенов, а в программе, которую написал агент, — тысячи."
+        },
+        {
+          "type": "paragraph",
+          "text": "OpenAI сравнила объём ответов корпоративным клиентам. В одну группу вошли Codex, ChatGPT Work и Dots, в другую — ChatGPT. Год назад на агентов приходилось три токена из ста. Все три выдавал Codex."
+        },
+        {
+          "type": "paragraph",
+          "text": "За полгода доля агентов удвоилась. Теперь они лидируют во всех отраслях из отчёта."
+        },
+        {"type": "heading", "text": "Что осталось за кадром"},
+        {
+          "type": "paragraph",
+          "text": "Представьте, что вы десять раз просили агента переделать одну программу. Каждый ответ добавит токены в статистику, даже если итоговый код так и не запустится."
+        },
+        {
+          "type": "paragraph",
+          "text": "В промышленности доля агентов достигла 82%, в финансах и страховании — 62%. По этим цифрам нельзя узнать, сколько рабочих часов сэкономили сотрудники."
+        },
+        {
+          "type": "paragraph",
+          "text": "В случае с кодом полезнее спросить, сколько правок прошли проверку и вошли в проект."
+        },
+        {
+          "type": "chart",
+          "dataset_id": "agent-share",
+          "title": "Доля агентов в ответах по объёму",
+          "subtitle": "Корпоративные клиенты",
+          "caption": "Прочие продукты OpenAI исключены из сравнения. В ноябре на них пришлось 3,5% всех измеренных токенов."
+        }
+      ]
+    },
+    "agent-mail": {
+      "role": "brief",
+      "headline": "Почта для агента",
+      "source_ids": ["chatgpt-notes"],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "В ChatGPT Plus у агентов появилась почта. Им можно переслать счёт и смету для сверки, не открывая доступ ко всему ящику."
+        }
+      ]
+    },
+    "copilot": {
+      "role": "brief",
+      "headline": "Copilot в Xcode",
+      "source_ids": ["github-xcode"],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Copilot встроили в Xcode 27.3. Он может править сразу несколько файлов проекта. Для этого больше не нужна бета-версия Xcode."
+        }
+      ]
+    },
+    "duplex": {
+      "role": "brief",
+      "headline": "Можно перебить",
+      "source_ids": ["google-duplex"],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Gemini Live Duplex 1 слушает, пока говорит. Короткое «угу» не собьёт её с мысли. Пока это лучше работает на английском."
+        }
+      ]
+    },
+    "wisdom": {
+      "role": "article",
+      "topic": "Биология",
+      "location": "Атолл Мидуэй",
+      "headline": "Уиздом вернулась",
+      "source_ids": ["usfws-wisdom"],
+      "blocks": [
+        {
+          "type": "image",
+          "path": "art/wisdom.svg",
+          "alt": "Альбатрос Уиздом летит над океаном на фоне заходящего солнца.",
+          "caption": "Тёмноспинный альбатрос / Phoebastria immutabilis"
+        },
+        {
+          "type": "paragraph",
+          "text": "6 декабря на атолле Мидуэй биологи заметили альбатроса с кольцом Z333. Так они узнали Уиздом, старейшую из известных окольцованных птиц в дикой природе."
+        },
+        {
+          "type": "paragraph",
+          "text": "Когда Чандлер Роббинс окольцевал её в 1956 году, она уже отложила яйцо. У этих альбатросов первая кладка бывает не раньше пяти лет. Значит, сейчас Уиздом как минимум 75."
+        },
+        {
+          "type": "paragraph",
+          "text": "В этом сезоне у Уиздом, похоже, новый партнёр. Биологи заметили брачные игры. По оценке биологов, она вырастила до 30 птенцов. Многие из них тоже гнездятся на Мидуэе."
+        },
+        {
+          "type": "timeline",
+          "events": [
+            {"label": "1956", "text": "Первое кольцо"},
+            {"label": "2024", "text": "Отложила яйцо"},
+            {"label": "2026", "text": "Снова на атолле"}
+          ]
+        }
+      ]
+    },
+    "cyberdecks": {
+      "role": "article",
+      "topic": "Мастерская",
+      "headline": "Камера или ноутбук?",
+      "source_ids": ["pi-cyberdecks"],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "У камеры Bourbon и ноутбука Blue Clamshell одна и та же основа — Raspberry Pi 4. Роб Майлз снабдил камеру откидным экраном. Он служит видоискателем и позволяет снимать с уровня земли. Для ноутбука Майлз разработал клавиатуру, со щелчком при нажатии на клавиши."
+        },
+        {
+          "type": "paragraph",
+          "text": "Майлз выложил чертежи четырёх моделей и объяснил, как выбрать экран и питание."
+        },
+        {
+          "type": "table",
+          "columns": ["Ещё два проекта на Pi Zero", "Экран"],
+          "rows": [
+            ["Tiny Orange Tablet", "2,8 дюйма"],
+            ["Little Yellow", "3,2 дюйма"]
+          ],
+          "caption": "У планшета сенсорный экран, как у телефона. По словам Майлза, на таком крошечном дисплее трудно попасть пальцем по нужной кнопке."
+        }
+      ]
+    },
+    "pi-os": {
+      "role": "article",
+      "topic": "Софт",
+      "headline": "Сколько весит рабочий стол?",
+      "source_ids": ["pi-images"],
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "У трёх свежих 64-битных образов Raspberry Pi OS общая основа — Debian 13 и ядро Linux 6.18. Самый большой файл весит в шесть с половиной раз больше самого маленького. Откуда такая разница?"
+        },
+        {
+          "type": "paragraph",
+          "text": "В Lite нет графической оболочки. В обычной версии есть рабочий стол, а в Full вместе с ним поставляются и рекомендованные программы. Все три сборки подходят для Pi 4."
+        },
+        {
+          "type": "table",
+          "columns": ["Размер загрузки", "МБ"],
+          "rows": [
+            ["Lite", 534],
+            ["С рабочим столом", 1110],
+            ["Full с программами", 3484]
+          ],
+          "caption": "Рабочий стол добавляет к загрузке 576 МБ, а набор программ в версии Full — ещё 2 374 МБ."
+        },
+        {
+          "type": "paragraph",
+          "label": "Для дома",
+          "text": "Для бота на Pi хватит Lite. Для просмотра газеты на мониторе пригодится рабочий стол."
+        }
+      ]
+    }
+  },
+  "datasets": {
+    "agent-share": {
+      "source_id": "openai-report",
+      "unit": "%",
+      "points": [
+        {"id": "nov-2025", "label": "Ноябрь 2025", "value": 3},
+        {"id": "may-2026", "label": "Май 2026", "value": 38},
+        {"id": "nov-2026", "label": "Ноябрь 2026", "value": 76}
+      ]
+    }
+  },
+  "sources": {
+    "openai-report": {
+      "publisher": "OpenAI",
+      "title": "Отчёт OpenAI",
+      "published_on": "2026-12-15",
+      "url": "https://openai.com/index/enterprise-ai-in-2027/"
+    },
+    "chatgpt-notes": {
+      "publisher": "OpenAI",
+      "title": "ChatGPT Release Notes",
+      "published_on": "2026-12-15",
+      "url": "https://help.openai.com/en/articles/6825453-chatgpt-release-notes"
+    },
+    "github-xcode": {
+      "publisher": "GitHub",
+      "title": "GitHub Copilot в Xcode",
+      "published_on": "2026-12-16",
+      "url": "https://blog.github.com/changelog/2026-12-16-github-copilot-in-xcode-now-in-stable-ga/"
+    },
+    "google-duplex": {
+      "publisher": "Google",
+      "title": "Gemini Live Duplex 1",
+      "published_on": "2026-12-16",
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-live-duplex-1/"
+    },
+    "usfws-wisdom": {
+      "publisher": "Служба охраны рыбных ресурсов и диких животных США",
+      "title": "Возвращение Уиздом на атолл Мидуэй",
+      "published_on": "2026-12-11",
+      "url": "https://www.fws.gov/press-release/2026-12/wisdom-back-midway-atoll-national-wildlife-refuge"
+    },
+    "pi-cyberdecks": {
+      "publisher": "Raspberry Pi",
+      "author": "Роб Майлз",
+      "title": "Самодельные компьютеры на Raspberry Pi",
+      "published_on": "2026-12-14",
+      "url": "https://www.raspberrypi.com/news/make-a-raspberry-pi-powered-cyberdeck/"
+    },
+    "pi-images": {
+      "publisher": "Raspberry Pi OS",
+      "title": "Образы системы",
+      "published_on": "2026-12-16",
+      "url": "https://www.raspberrypi.com/software/operating-systems/"
+    }
+  }
+}

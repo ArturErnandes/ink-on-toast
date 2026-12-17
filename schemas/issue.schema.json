@@ -1,0 +1,852 @@
+{
+  "$defs": {
+    "Block": {
+      "discriminator": {
+        "mapping": {
+          "chart": "#/$defs/Chart",
+          "code": "#/$defs/Code",
+          "diagram": "#/$defs/Diagram",
+          "formula": "#/$defs/Formula",
+          "heading": "#/$defs/Heading",
+          "image": "#/$defs/Image",
+          "list": "#/$defs/ListBlock",
+          "paragraph": "#/$defs/Paragraph",
+          "quote": "#/$defs/Quote",
+          "share": "#/$defs/Share",
+          "table": "#/$defs/Table",
+          "timeline": "#/$defs/Timeline"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Paragraph"
+        },
+        {
+          "$ref": "#/$defs/Heading"
+        },
+        {
+          "$ref": "#/$defs/Share"
+        },
+        {
+          "$ref": "#/$defs/Chart"
+        },
+        {
+          "$ref": "#/$defs/Table"
+        },
+        {
+          "$ref": "#/$defs/Image"
+        },
+        {
+          "$ref": "#/$defs/Timeline"
+        },
+        {
+          "$ref": "#/$defs/Quote"
+        },
+        {
+          "$ref": "#/$defs/ListBlock"
+        },
+        {
+          "$ref": "#/$defs/Code"
+        },
+        {
+          "$ref": "#/$defs/Diagram"
+        },
+        {
+          "$ref": "#/$defs/Formula"
+        }
+      ]
+    },
+    "Chart": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "chart",
+          "title": "Type",
+          "type": "string"
+        },
+        "dataset_id": {
+          "$ref": "#/$defs/Key"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "subtitle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "dataset_id",
+        "title"
+      ],
+      "title": "Chart",
+      "type": "object"
+    },
+    "Code": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "code",
+          "title": "Type",
+          "type": "string"
+        },
+        "language": {
+          "$ref": "#/$defs/Text"
+        },
+        "text": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "type",
+        "language",
+        "text"
+      ],
+      "title": "Code",
+      "type": "object"
+    },
+    "Dataset": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/Key"
+        },
+        "unit": {
+          "$ref": "#/$defs/Text"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/Point"
+          },
+          "minItems": 1,
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_id",
+        "unit",
+        "points"
+      ],
+      "title": "Dataset",
+      "type": "object"
+    },
+    "Day": {
+      "format": "date",
+      "type": "string"
+    },
+    "Diagram": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "diagram",
+          "title": "Type",
+          "type": "string"
+        },
+        "nodes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Text"
+          },
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/Key"
+          },
+          "title": "Nodes",
+          "type": "object"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/Edge"
+          },
+          "minItems": 1,
+          "title": "Edges",
+          "type": "array"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "nodes",
+        "edges"
+      ],
+      "title": "Diagram",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/Key"
+        },
+        "end": {
+          "$ref": "#/$defs/Key"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "text": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "label",
+        "text"
+      ],
+      "title": "Event",
+      "type": "object"
+    },
+    "Formula": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "formula",
+          "title": "Type",
+          "type": "string"
+        },
+        "expression": {
+          "$ref": "#/$defs/Text"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "expression"
+      ],
+      "title": "Formula",
+      "type": "object"
+    },
+    "Heading": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "heading",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "Heading",
+      "type": "object"
+    },
+    "Image": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "image",
+          "title": "Type",
+          "type": "string"
+        },
+        "path": {
+          "pattern": "^(?:[\\w-]+/)*[\\w-][\\w.-]*\\.(?:svg|png|jpe?g|webp)$",
+          "title": "Path",
+          "type": "string"
+        },
+        "alt": {
+          "$ref": "#/$defs/Text"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "path",
+        "alt"
+      ],
+      "title": "Image",
+      "type": "object"
+    },
+    "Instant": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "Key": {
+      "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$",
+      "type": "string"
+    },
+    "ListBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "list",
+          "title": "Type",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "ordered": {
+          "default": false,
+          "title": "Ordered",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "type",
+        "items"
+      ],
+      "title": "ListBlock",
+      "type": "object"
+    },
+    "Number": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        }
+      ]
+    },
+    "Paragraph": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "paragraph",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/Text"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "Paragraph",
+      "type": "object"
+    },
+    "Period": {
+      "additionalProperties": false,
+      "description": "Half-open selection interval [start, end) in instants with UTC offsets.",
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/Instant"
+        },
+        "end": {
+          "$ref": "#/$defs/Instant"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Period",
+      "type": "object"
+    },
+    "Point": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Key"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "value": {
+          "$ref": "#/$defs/Number"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "value"
+      ],
+      "title": "Point",
+      "type": "object"
+    },
+    "Quote": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "quote",
+          "title": "Type",
+          "type": "string"
+        },
+        "text": {
+          "$ref": "#/$defs/Text"
+        },
+        "attribution": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "type",
+        "text",
+        "attribution"
+      ],
+      "title": "Quote",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "subtitle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "story_ids": {
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "minItems": 1,
+          "title": "Story Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "story_ids"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "description": "One percentage and its complement, both derived from the same data point.",
+      "properties": {
+        "type": {
+          "const": "share",
+          "title": "Type",
+          "type": "string"
+        },
+        "dataset_id": {
+          "$ref": "#/$defs/Key"
+        },
+        "point_id": {
+          "$ref": "#/$defs/Key"
+        },
+        "label": {
+          "$ref": "#/$defs/Text"
+        },
+        "remainder_label": {
+          "$ref": "#/$defs/Text"
+        },
+        "caption": {
+          "$ref": "#/$defs/Text"
+        }
+      },
+      "required": [
+        "type",
+        "dataset_id",
+        "point_id",
+        "label",
+        "remainder_label",
+        "caption"
+      ],
+      "title": "Share",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "publisher": {
+          "$ref": "#/$defs/Text"
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "published_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Day"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "publisher",
+        "title",
+        "url"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "Story": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "lead",
+            "article",
+            "brief"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "origin": {
+          "default": "news",
+          "enum": [
+            "news",
+            "note",
+            "collection"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "headline": {
+          "$ref": "#/$defs/Text"
+        },
+        "topic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "deck": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_ids": {
+          "description": "The first source is the QR target. Notes may omit it.",
+          "items": {
+            "$ref": "#/$defs/Key"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/Block"
+          },
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "headline",
+        "blocks"
+      ],
+      "title": "Story",
+      "type": "object"
+    },
+    "Table": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "table",
+          "title": "Type",
+          "type": "string"
+        },
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "minItems": 1,
+          "title": "Columns",
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Text"
+                },
+                {
+                  "$ref": "#/$defs/Number"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "minItems": 1,
+          "title": "Rows",
+          "type": "array"
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "type",
+        "columns",
+        "rows"
+      ],
+      "title": "Table",
+      "type": "object"
+    },
+    "Text": {
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "Timeline": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "timeline",
+          "title": "Type",
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "minItems": 1,
+          "title": "Events",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type",
+        "events"
+      ],
+      "title": "Timeline",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "number": {
+      "exclusiveMinimum": 0,
+      "title": "Number",
+      "type": "integer"
+    },
+    "date": {
+      "$ref": "#/$defs/Day"
+    },
+    "format": {
+      "enum": [
+        "digest",
+        "weekly",
+        "analysis"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "language": {
+      "const": "ru",
+      "title": "Language",
+      "type": "string"
+    },
+    "period": {
+      "$ref": "#/$defs/Period"
+    },
+    "sections": {
+      "items": {
+        "$ref": "#/$defs/Section"
+      },
+      "minItems": 1,
+      "title": "Sections",
+      "type": "array"
+    },
+    "stories": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Story"
+      },
+      "minProperties": 1,
+      "propertyNames": {
+        "$ref": "#/$defs/Key"
+      },
+      "title": "Stories",
+      "type": "object"
+    },
+    "datasets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Dataset"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Key"
+      },
+      "title": "Datasets",
+      "type": "object"
+    },
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Source"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Key"
+      },
+      "title": "Sources",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "number",
+    "date",
+    "format",
+    "language",
+    "period",
+    "sections",
+    "stories"
+  ],
+  "title": "Issue",
+  "type": "object"
+}
