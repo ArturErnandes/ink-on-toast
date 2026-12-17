@@ -1,22 +1,13 @@
 # Local development instructions and session files
-/instructions/
-/.agents/
-/.claude/
-/.codex/
-
-# Private newspaper data, including SQLite and the issue archive
-/data/
-
-# Local credentials
+instructions/
+data/
 .env
-.env.*
-!.env.example
-*.key
-*.pem
-*.p12
-*.pfx
-
-# PyCharm and macOS
 .idea/
+.venv/
 .DS_Store
-._*
+/docker-compose.local.yml
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
