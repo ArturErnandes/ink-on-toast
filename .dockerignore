@@ -1,0 +1,15 @@
+# Send only build inputs. Private issues, local configuration and Git stay on the host.
+**
+!alembic.ini
+!pyproject.toml
+!requirements/
+!requirements/*.txt
+!backend/
+!backend/**
+!tests/
+!tests/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/*.pem
+**/*.key
