@@ -1,0 +1,44 @@
+x-postgres-env: &postgres-env
+  POSTGRES_DB: ${POSTGRES_DB:-ink_on_toast}
+  POSTGRES_USER: ${POSTGRES_USER:-ink_on_toast}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+x-client-env: &client-env
+  <<: *postgres-env
+  POSTGRES_HOST: postgres
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: *postgres-env
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.migrate
+      target: migrate
+    environment: *client-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  checks:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.migrate
+      target: checks
+    environment: *client-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
