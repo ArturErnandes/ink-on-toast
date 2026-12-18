@@ -5,6 +5,7 @@ import hashlib
 import json
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from playwright.sync_api import Error as BrowserError
@@ -15,6 +16,15 @@ from common.logger import get_logger
 from .browser import chromium
 from .checks import MIN_FILL, PageReport, verify
 from .compositor import OversizedBlock, compose, proof
+
+
+@dataclass(frozen=True)
+class LayoutRun:
+    folder: Path
+    number: int
+    pages: int
+    warnings: list[str]
+    errors: list[str]
 
 
 def write_report(
@@ -48,16 +58,35 @@ def main() -> int:
     parser.add_argument("issue", type=Path)
     parser.add_argument("--output", "-o", type=Path, default=Path("output"))
     args = parser.parse_args()
+    run = build(args.issue, args.output)
+    if run is None:
+        return 1
+    logger = get_logger("layout")
+    if run.errors:
+        logger.error("Issue %03d: draft saved at %s", run.number, run.folder / "draft.pdf")
+        for error in run.errors:
+            logger.error("Issue %03d: %s", run.number, error)
+        return 1
+    for warning in run.warnings:
+        logger.warning("Issue %03d: %s", run.number, warning)
+    logger.info(
+        "Issue %03d: %d pages, PDF ready at %s", run.number, run.pages, run.folder / "issue.pdf"
+    )
+    return 0
+
+
+def build(path: Path, output: Path) -> LayoutRun | None:
+    """Return this run's directory and checks. The caller owns its final location."""
     logger = get_logger("layout")
     try:
-        issue = load_issue(args.issue)
+        issue = load_issue(path)
     except (OSError, ValueError):
         logger.error("Invalid issue or missing asset. Run the edition validator.")
-        return 1
+        return None
 
     try:
         errors: list[str] = []
-        with chromium(issue, args.issue.parent) as press:
+        with chromium(issue, path.parent) as press:
             try:
                 html = compose(issue, press)
             except OversizedBlock as exc:
@@ -65,8 +94,8 @@ def main() -> int:
                 html = [proof(issue)]
             pdf, pages = press.print_pages(html)
         # Keep each run separate. A failed rerun cannot replace an archived edition.
-        args.output.mkdir(parents=True, exist_ok=True)
-        folder = Path(tempfile.mkdtemp(dir=args.output, prefix=f"{issue.number:03}-"))
+        output.mkdir(parents=True, exist_ok=True)
+        folder = Path(tempfile.mkdtemp(dir=output, prefix=f"{issue.number:03}-"))
         draft = folder / "draft.pdf"
         draft.write_bytes(pdf)
         results, checks = verify(issue, pdf, pages, folder)
@@ -89,19 +118,12 @@ def main() -> int:
                 errors.append(f"Could not publish issue ({type(exc).__name__})")
         if errors:
             write_report(folder, issue.number, results, warnings, errors, pdf)
-            logger.error("Issue %03d: draft saved at %s", issue.number, draft)
-            for error in errors:
-                logger.error("Issue %03d: %s", issue.number, error)
-            return 1
-        for warning in warnings:
-            logger.warning("Issue %03d: %s", issue.number, warning)
-        logger.info("Issue %03d: %d pages, PDF ready at %s", issue.number, len(pages), ready)
-        return 0
+        return LayoutRun(folder, issue.number, len(pages), warnings, errors)
     except (OSError, BrowserError, ValueError) as exc:
         logger.error(
             "Issue %03d: layout failed (%s). No PDF released.", issue.number, type(exc).__name__
         )
-        return 1
+        return None
 
 
 if __name__ == "__main__":

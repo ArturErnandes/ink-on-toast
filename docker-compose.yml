@@ -72,6 +72,34 @@ services:
     volumes:
       - ./data/layout:/app/output
 
+  # Archive only explicit inbox submissions. Never import examples or contact CUPS.
+  archive:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.layout
+      target: archive
+    environment: *client-env
+    networks: [print-backend]
+    init: true
+    shm_size: 256mb
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - type: bind
+        source: ./data/inbox
+        target: /app/data/inbox
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/archive
+        target: /app/data/archive
+        bind:
+          create_host_path: false
+
   # The ordinary PDF check has no access to CUPS, PostgreSQL or the network.
   print:
     <<: *print

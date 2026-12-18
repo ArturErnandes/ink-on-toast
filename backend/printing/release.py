@@ -29,7 +29,7 @@ def _read(path: Path) -> bytes:
     return path.read_bytes()
 
 
-def load_release(folder: Path) -> Release:
+def load_release(folder: Path, *, require_checksum: bool = False) -> Release:
     report = json.loads(_read(folder / "report.json"))
     if (
         not isinstance(report, dict)
@@ -47,6 +47,8 @@ def load_release(folder: Path) -> Release:
     digest = hashlib.sha256(pdf).hexdigest()
     # Older layout reports have no checksum. Still check their PDF and pin
     # its exact bytes on first submission just like a newly rendered issue.
+    if require_checksum and "pdf_sha256" not in report:
+        raise ReleaseError("Missing PDF checksum in the layout report.")
     if report.get("pdf_sha256", digest) != digest:
         raise ReleaseError("PDF checksum does not match the layout report.")
     if not pdf.startswith(b"%PDF-") or not pdf.rstrip().endswith(b"%%EOF"):
