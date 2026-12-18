@@ -12,6 +12,16 @@ docker compose --env-file /dev/null -f docker-compose.yml --profile tools --prof
 import json, sys
 config = json.load(sys.stdin)
 services = config["services"]
+archive = services["archive"]
+assert archive["build"]["target"] == "archive"
+assert archive["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+assert all(config["networks"][n]["internal"] for n in archive["networks"])
+assert not any(k.startswith(("PRINT_", "CUPS_")) for k in archive["environment"])
+archive_mounts = {v["target"]: v for v in archive["volumes"]}
+assert set(archive_mounts) == {"/app/data/inbox", "/app/data/archive"}
+assert archive_mounts["/app/data/inbox"]["read_only"]
+assert not archive_mounts["/app/data/archive"].get("read_only", False)
+assert all(not v["bind"].get("create_host_path", False) for v in archive_mounts.values())
 offline = services["print"]
 assert offline["network_mode"] == "none"
 assert not offline.get("depends_on") and not offline.get("environment")

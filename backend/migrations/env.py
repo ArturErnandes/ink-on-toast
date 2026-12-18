@@ -2,6 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
+from common.archived_edition import Edition, EditionEvent  # noqa: F401 - register archive tables
 from common.database import Base, database_url
 from common.logger import setup_logging
 from common.print_job import PrintJob  # noqa: F401 - register the table with Base.metadata
