@@ -536,6 +536,18 @@
         "remainder_label": {
           "$ref": "#/$defs/Text"
         },
+        "counted_unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the 100 marks count, phrased after 'из 100'."
+        },
         "caption": {
           "$ref": "#/$defs/Text"
         }

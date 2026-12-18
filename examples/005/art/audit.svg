@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="400" viewBox="0 0 590 400"><title>Проверка материалов</title>
+<g fill="none" stroke="#153CDD" stroke-width="5">
+    <path d="M74 54H344V333H74Z M52 83V351H311M30 119V369H276" transform="rotate(-8 178 180)"/>
+    <path d="M272 24h120m-62 16h92M55 386h350M331 364h166M486 342h77M444 80h105M506 99h88M37 33h69" stroke-width="2.75"/>
+    <path d="M100 117H306M100 145H291M100 173H264M100 201H142M100 229H142M100 257H266M100 285H286" stroke-width="10" transform="rotate(-8 178 180)"/>
+    </g>
+    <path d="M398 239L536 355" stroke="#FFFFFF" stroke-width="76"/>
+    <path d="M398 239L536 355" stroke="#153CDD" stroke-width="52"/>
+    <path d="M459 271L540 339" stroke="#61D0FB" stroke-width="8"/>
+    <circle cx="326" cy="161" r="160" fill="#FFFFFF"/><circle cx="326" cy="161" r="150" fill="#153CDD"/><circle cx="326" cy="161" r="132" fill="#FFFFFF"/><circle cx="326" cy="161" r="123" fill="#FF5416"/>
+    <path d="M209 161Q326 27 443 161Q326 295 209 161Z" fill="white"/>
+    <circle cx="326" cy="161" r="63" fill="#153CDD"/><circle cx="326" cy="161" r="31" fill="#FFFFFF"/><circle cx="326" cy="161" r="21" fill="#111116"/><circle cx="350" cy="131" r="12" fill="#FFFFFF"/>
+    <g stroke="#FFFFFF" stroke-width="6"><path d="M326 82v-32M296 86l-13-26M355 86l13-26M326 240v32M296 236l-13 26M355 236l13 26"/></g>
+    
+</svg>

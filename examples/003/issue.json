@@ -1,0 +1,206 @@
+{
+  "schema_version": "1.0",
+  "number": 3,
+  "date": "2026-12-18",
+  "format": "digest",
+  "language": "ru",
+  "period": {
+    "start": "2026-12-12T00:00:00+03:00",
+    "end": "2026-12-18T10:00:00+03:00"
+  },
+  "sections": [
+    {
+      "title": "Техника",
+      "story_ids": [
+        "lynx"
+      ]
+    },
+    {
+      "title": "Коротко",
+      "story_ids": [
+        "vps",
+        "game",
+        "swarm"
+      ]
+    }
+  ],
+  "stories": {
+    "lynx": {
+      "role": "lead",
+      "origin": "news",
+      "topic": "Робототехника",
+      "headline": "Пёс на колёсах",
+      "deck": "DEEP Robotics предлагает возить пожарные рукава на роботе LYNX P50. Как далеко он уедет с полным грузом?",
+      "source_ids": [
+        "video",
+        "spec",
+        "kod-robot"
+      ],
+      "blocks": [
+        {
+          "type": "image",
+          "path": "art/lynx.svg",
+          "alt": "Колёсно-шагающий робот поднимается по ступеням. Предельная нагрузка модели LYNX P50 составляет 70 кг."
+        },
+        {
+          "type": "heading",
+          "text": "Зачем колесу колено"
+        },
+        {
+          "type": "paragraph",
+          "text": "Обычная тележка упрётся в первую же ступеньку. У P50 каждое колесо стоит на конце отдельной ноги. Робот может поднять его и поставить на следующую ступень."
+        },
+        {
+          "type": "paragraph",
+          "text": "Там, где ступени кончаются, можно просто катиться. По данным производителя, на открытом участке робот разгоняется быстрее 36 км/ч. На заводе он сам встаёт на зарядку между сменами."
+        },
+        {
+          "type": "heading",
+          "text": "Цена полной загрузки"
+        },
+        {
+          "type": "paragraph",
+          "text": "Груз в 70 кг сокращает запас хода с 40 до 30 км. Это четверть дистанции. Максимальное время работы падает на треть, с шести часов до четырёх."
+        },
+        {
+          "type": "paragraph",
+          "text": "Допустим, между двумя цехами 15 км и в обе стороны нужно везти по 70 кг. По паспорту заряда хватит ровно на один рейс туда и обратно. Запаса на объезд уже не останется."
+        },
+        {
+          "type": "chart",
+          "dataset_id": "range",
+          "title": "Запас хода на одном заряде",
+          "subtitle": "Данные DEEP Robotics",
+          "caption": "Указаны предельные значения. Для маршрута по лестницам отдельной оценки нет."
+        }
+      ]
+    },
+    "vps": {
+      "role": "brief",
+      "origin": "news",
+      "headline": "Чужие ключи",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Через уязвимый модуль в кабинете AdminVPS злоумышленник добавил свои SSH-ключи на серверы клиентов. Провайдер сообщил, что удалил ключи и закрыл уязвимость."
+        }
+      ],
+      "source_ids": [
+        "admin",
+        "kod-vps"
+      ]
+    },
+    "game": {
+      "role": "brief",
+      "origin": "collection",
+      "headline": "Семь очков до цели",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "В GeoGuessr нужно узнать место по панораме. За пять раундов GPT-6.3 Astra набрала 24 993 очка из 25 000. Модель сама управляла Chrome. Это результат одной партии."
+        }
+      ],
+      "source_ids": [
+        "geo",
+        "jeteed"
+      ]
+    },
+    "swarm": {
+      "role": "brief",
+      "origin": "collection",
+      "headline": "Студия по команде",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "На GitHub выложили инструкцию для ИИ в духе стримера xQc. По слову «swarm» агенту предлагают раздать задачи и файлы помощникам, а в конце собрать и проверить их работу."
+        }
+      ],
+      "source_ids": [
+        "swarm",
+        "swarm-skill",
+        "exploit"
+      ]
+    }
+  },
+  "datasets": {
+    "range": {
+      "source_id": "spec",
+      "unit": " км",
+      "points": [
+        {
+          "id": "empty",
+          "label": "Без груза",
+          "value": 40
+        },
+        {
+          "id": "loaded",
+          "label": "С грузом 70 кг",
+          "value": 30
+        }
+      ]
+    }
+  },
+  "sources": {
+    "video": {
+      "publisher": "DEEP Robotics",
+      "title": "LYNX P50",
+      "url": "https://www.youtube.com/watch?v=O081qypcrVI",
+      "published_on": "2026-12-16"
+    },
+    "spec": {
+      "publisher": "DEEP Robotics",
+      "title": "Where the Road Ends, DEEP Robotics’ New LYNX P50 Robot Dog Carries On",
+      "url": "https://www.newswire.com/newsroom/en/industrial-and-manufacturing/where-the-road-ends-deep-robotics-new-lynx-p50-robot-dog-carries-on-1554950",
+      "published_on": "2026-12-17"
+    },
+    "kod-robot": {
+      "publisher": "Код.ру",
+      "title": "В Китае представили робопса, который может перевозить 70 кг груза и разгоняться быстрее 36 км/ч",
+      "url": "https://kod.ru/deep-robotics-lynx-p50",
+      "published_on": "2026-12-18",
+      "author": "Игорь Савкин"
+    },
+    "admin": {
+      "publisher": "AdminVPS",
+      "title": "Важное уведомление о безопасности ваших VPS",
+      "url": "https://adminvps.ru/blog/vnimanie-vazhnoe-uvedomlenie-o-bezopasnosti-vashih-vps/",
+      "published_on": "2026-12-16"
+    },
+    "kod-vps": {
+      "publisher": "Код.ру",
+      "title": "Хостинг-провайдера AdminVPS взломали. Что известно",
+      "url": "https://kod.ru/adminvps-vzlom-ssh-klyuchi",
+      "published_on": "2026-12-17",
+      "author": "Никита Мышаев"
+    },
+    "geo": {
+      "publisher": "Leo",
+      "title": "GPT-6.3 Astra в GeoGuessr, режим World",
+      "url": "https://x.com/synthwavedd/status/2133615711256002728",
+      "published_on": "2026-12-17"
+    },
+    "jeteed": {
+      "publisher": "jeteed",
+      "title": "Пять раундов GeoGuessr в Chrome",
+      "url": "https://t.me/jeteed/25022",
+      "published_on": "2026-12-18"
+    },
+    "swarm": {
+      "publisher": "GitHub",
+      "title": "XQC-SWARM",
+      "url": "https://github.com/malonehedges/XQC-SWARM",
+      "published_on": "2026-12-12"
+    },
+    "swarm-skill": {
+      "publisher": "GitHub",
+      "title": "Инструкции XQC-SWARM",
+      "url": "https://github.com/malonehedges/XQC-SWARM/blob/main/SKILL.md"
+    },
+    "exploit": {
+      "publisher": "Эксплойт",
+      "title": "Как xQc разрабатывает игры с ИИ-агентами",
+      "url": "https://t.me/exploitex/38678",
+      "published_on": "2026-12-17"
+    }
+  }
+}

@@ -38,6 +38,7 @@
           "point_id": "nov-2026",
           "label": "У агентов",
           "remainder_label": "У чата",
+          "counted_unit": "токенов",
           "caption": "выходных токенов создали агенты в ноябре 2026 года"
         },
         {"type": "heading", "text": "Что считали"},

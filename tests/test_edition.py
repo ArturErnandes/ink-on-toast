@@ -25,6 +25,20 @@ def test_002_keeps_all_copy_and_one_primary_link_per_story(document: Document) -
     assert len({source.url for source in links if source}) == 7
 
 
+def test_a_share_can_name_what_is_counted_without_changing_the_chart_unit(
+    document: Document,
+) -> None:
+    share = document["stories"]["agents"]["blocks"][0]
+    share["counted_unit"] = "запросов"
+    issue = Issue.model_validate(document)
+    assert issue.model_dump(mode="json", exclude_unset=True) == document
+    share["counted_unit"] = "  "
+    with pytest.raises(ValidationError):
+        Issue.model_validate(document)
+    del share["counted_unit"]
+    assert Issue.model_validate(document).model_dump(mode="json", exclude_unset=True) == document
+
+
 @pytest.mark.parametrize("format_name", ["analysis", "weekly", "digest"])
 def test_one_personal_story_can_fill_any_format(document: Document, format_name: str) -> None:
     document.update(
