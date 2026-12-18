@@ -9,6 +9,7 @@ from pathlib import Path
 from playwright.sync_api import Error as BrowserError
 
 from common.edition import load_issue
+from common.logger import get_logger
 
 from .browser import chromium
 from .checks import MIN_FILL, PageReport, verify
@@ -39,10 +40,11 @@ def main() -> int:
     parser.add_argument("issue", type=Path)
     parser.add_argument("--output", "-o", type=Path, default=Path("output"))
     args = parser.parse_args()
+    logger = get_logger("layout")
     try:
         issue = load_issue(args.issue)
     except (OSError, ValueError):
-        print("Invalid issue or missing asset. Run the edition validator.", file=sys.stderr)
+        logger.error("Invalid issue or missing asset. Run the edition validator.")
         return 1
 
     try:
@@ -79,14 +81,18 @@ def main() -> int:
                 errors.append(f"Could not publish issue ({type(exc).__name__})")
         if errors:
             write_report(folder, issue.number, results, warnings, errors)
-            print(f"Draft: {draft}", *errors, sep="\n", file=sys.stderr)
+            logger.error("Issue %03d: draft saved at %s", issue.number, draft)
+            for error in errors:
+                logger.error("Issue %03d: %s", issue.number, error)
             return 1
         for warning in warnings:
-            print(f"Warning: {warning}", file=sys.stderr)
-        print(f"Issue {issue.number:03}: {len(pages)} pages, PDF ready at {ready}")
+            logger.warning("Issue %03d: %s", issue.number, warning)
+        logger.info("Issue %03d: %d pages, PDF ready at %s", issue.number, len(pages), ready)
         return 0
     except (OSError, BrowserError, ValueError) as exc:
-        print(f"Layout failed ({type(exc).__name__}). No PDF released.", file=sys.stderr)
+        logger.error(
+            "Issue %03d: layout failed (%s). No PDF released.", issue.number, type(exc).__name__
+        )
         return 1
 
 

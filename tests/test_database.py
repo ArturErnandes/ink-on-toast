@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 
 import pytest
 from alembic.config import Config
@@ -7,6 +9,27 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 from common import database
+
+
+def test_offline_migration_logs_stay_out_of_sql() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head", "--sql"],
+        env={
+            **os.environ,
+            "POSTGRES_DB": "offline",
+            "POSTGRES_HOST": "localhost",
+            "POSTGRES_USER": "reader",
+            "POSTGRES_PASSWORD": "private-test-password",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "BEGIN;" in result.stdout
+    assert " | INFO | file: alembic." in result.stderr
+    assert " | INFO | " not in result.stdout
+    assert "private-test-password" not in result.stdout + result.stderr
 
 
 def test_connection_preserves_special_characters(monkeypatch: pytest.MonkeyPatch) -> None:

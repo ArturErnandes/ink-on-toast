@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from ..logger import get_logger
 from . import Issue, load_issue
 
 
@@ -22,6 +23,7 @@ def main() -> int:
         print(json.dumps(Issue.model_json_schema(), ensure_ascii=False, indent=2))
         return 0
 
+    logger = get_logger("edition")
     try:
         issue = load_issue(args.path)
     except ValidationError as exc:
@@ -29,14 +31,14 @@ def main() -> int:
             field = ".".join(map(str, error["loc"])) or "issue"
             # Pydantic includes the raw discriminator in unknown-tag messages.
             message = "unknown block type" if error["type"] == "union_tag_invalid" else error["msg"]
-            print(f"{field}: {message}", file=sys.stderr)
+            logger.error("%s: %s", field, message)
         return 1
     except (OSError, ValueError) as exc:
-        print(exc, file=sys.stderr)
+        logger.error("%s", exc)
         return 1
 
     counts = f"{len(issue.stories)} stories, {len(issue.sources)} sources"
-    print(f"Issue {issue.number:03d} OK — {counts}")
+    logger.info("Issue %03d OK — %s", issue.number, counts)
     return 0
 
 
