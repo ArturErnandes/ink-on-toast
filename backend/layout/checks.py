@@ -11,13 +11,12 @@ import zxingcpp
 from PIL import Image
 
 from common.edition import Issue
+from common.paper import MAX_PAGES, is_a4
 
 from .browser import PrintedPage, QRBox
 from .content import check_copy
 
-MAX_PAGES = 3
 MIN_FILL = 0.65
-A4_POINTS = (210 * 72 / 25.4, 297 * 72 / 25.4)
 
 
 class PageReport(TypedDict):
@@ -77,7 +76,7 @@ def verify(
         for i, page in enumerate(doc):
             label = f"Page {i + 1}"
             try:
-                if any(abs(a - b) > 1 for a, b in zip(page.get_size(), A4_POINTS, strict=True)):
+                if not is_a4(page.get_size()):
                     errors.append(f"{label}: expected A4")
                 with closing(page.get_textpage()) as text:
                     printed = text.get_text_bounded()

@@ -24,7 +24,7 @@ ENV HOME=/tmp RUFF_CACHE_DIR=/tmp/ruff MYPY_CACHE_DIR=/tmp/mypy
 CMD ["sh", "-ec", "ruff check . && ruff format --check . && mypy && pytest -o cache_dir=/tmp/pytest"]
 
 FROM browser AS layout
-COPY backend/common/__init__.py backend/common/logger.py backend/common/
+COPY backend/common/__init__.py backend/common/logger.py backend/common/paper.py backend/common/
 COPY backend/common/edition/ backend/common/edition/
 COPY backend/layout/ backend/layout/
 COPY examples/ examples/

@@ -4,6 +4,7 @@ from sqlalchemy.pool import NullPool
 
 from common.database import Base, database_url
 from common.logger import setup_logging
+from common.print_job import PrintJob  # noqa: F401 - register the table with Base.metadata
 
 setup_logging(stderr_only=True)
 

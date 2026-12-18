@@ -1,0 +1,3 @@
+-r common.txt
+pycups==2.0.4
+pypdfium2==5.15.2

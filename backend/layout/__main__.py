@@ -1,6 +1,7 @@
 """Compose a local issue and publish only verified PDFs as issue.pdf."""
 
 import argparse
+import hashlib
 import json
 import sys
 import tempfile
@@ -17,7 +18,12 @@ from .compositor import OversizedBlock, compose, proof
 
 
 def write_report(
-    folder: Path, number: int, pages: list[PageReport], warnings: list[str], errors: list[str]
+    folder: Path,
+    number: int,
+    pages: list[PageReport],
+    warnings: list[str],
+    errors: list[str],
+    pdf: bytes,
 ) -> None:
     report = {
         "number": number,
@@ -26,6 +32,8 @@ def write_report(
         "warnings": warnings,
         "errors": errors,
     }
+    if not errors:
+        report["pdf_sha256"] = hashlib.sha256(pdf).hexdigest()
     pending = folder / ".report.json.tmp"
     try:
         pending.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -74,13 +82,13 @@ def main() -> int:
         if not errors:
             try:
                 draft.rename(ready)
-                write_report(folder, issue.number, results, warnings, errors)
+                write_report(folder, issue.number, results, warnings, errors, pdf)
             except OSError as exc:
                 if ready.exists():
                     ready.replace(draft)
                 errors.append(f"Could not publish issue ({type(exc).__name__})")
         if errors:
-            write_report(folder, issue.number, results, warnings, errors)
+            write_report(folder, issue.number, results, warnings, errors, pdf)
             logger.error("Issue %03d: draft saved at %s", issue.number, draft)
             for error in errors:
                 logger.error("Issue %03d: %s", issue.number, error)

@@ -1,5 +1,6 @@
 """Exercise the same offline command that runs on the Pi."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -127,6 +128,7 @@ def test_002_two_printable_pages_with_all_seven_sources(weekly: Path) -> None:
     assert [page["qr_verified"] for page in info["pages"]] == [4, 3]
     [pdf] = weekly.glob("*/issue.pdf")
     assert pdf.read_bytes().startswith(b"%PDF-")
+    assert info["pdf_sha256"] == hashlib.sha256(pdf.read_bytes()).hexdigest()
     assert len(list(pdf.parent.glob("page-*.png"))) == 2
     data = json.loads(EXAMPLE.read_bytes())
     with PdfReader(pdf) as paper:

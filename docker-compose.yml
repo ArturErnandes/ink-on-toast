@@ -7,10 +7,28 @@ x-client-env: &client-env
   <<: *postgres-env
   POSTGRES_HOST: postgres
 
+x-print: &print
+  build:
+    context: .
+    dockerfile: dockerfiles/Dockerfile.print
+    target: printing
+  init: true
+  read_only: true
+  restart: "no"
+
+x-published-issues: &published-issues
+  type: bind
+  source: ./data/layout
+  target: /app/data/layout
+  read_only: true
+  bind:
+    create_host_path: false
+
 services:
   postgres:
     image: postgres:17-alpine
     environment: *postgres-env
+    networks: [default, print-backend]
     # Compose interpolates all services, even when only offline layout was requested.
     # Require the password at database startup, including for an existing data directory.
     entrypoint:
@@ -54,6 +72,36 @@ services:
     volumes:
       - ./data/layout:/app/output
 
+  # The ordinary PDF check has no access to CUPS, PostgreSQL or the network.
+  print:
+    <<: *print
+    profiles: [tools]
+    network_mode: none
+    volumes:
+      - *published-issues
+
+  # Opt-in on the Pi only. CUPS and the Epson driver stay on the host.
+  print-cups:
+    <<: *print
+    profiles: [printing]
+    networks: [print-backend]
+    environment:
+      <<: *client-env
+      CUPS_SERVER: /run/cups/cups.sock
+      PRINT_QUEUE: ${PRINT_QUEUE:-EPSON_L18050}
+      PRINT_ENABLED: "${PRINT_ENABLED:-0}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - *published-issues
+      - type: bind
+        source: /run/cups/cups.sock
+        target: /run/cups/cups.sock
+        read_only: true
+        bind:
+          create_host_path: false
+
   checks:
     profiles: [tools]
     build:
@@ -64,3 +112,7 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+networks:
+  print-backend:
+    internal: true
