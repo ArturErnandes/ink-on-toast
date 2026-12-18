@@ -1,0 +1,237 @@
+@page { size: A4; margin: 0 }
+@page proof { size: A4; margin: 12mm }
+.proof { page: proof; --gap: 8pt; --gutter: 18pt }
+.proof article, .proof .body { display: block }
+.proof article { margin-top: 16pt }
+.proof > h2 { color: var(--orange) }
+:root {
+  --ink: #111116;
+  --blue: #163dde;
+  --orange: #ff5416;
+  --muted: #565963;
+  --grey: #c9cbd4;
+  --rule: .8pt solid var(--ink);
+  --hair: .5pt solid var(--grey);
+  font: 430 10pt/1.23 Onest, sans-serif;
+  color: var(--ink);
+  font-synthesis: none;
+  font-variant-ligatures: none;
+  font-optical-sizing: none;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, figure, p, pre, blockquote, ul, ol { margin: 0 }
+body { background: white; overflow-wrap: anywhere }
+h1, h2, h3 { font-weight: 850; line-height: 1.02; letter-spacing: -.033em; text-wrap: balance }
+h1 { font-size: 20.2pt; margin-bottom: 8pt }
+h3 { font-size: 16.8pt; margin-bottom: 6pt }
+a { color: inherit; text-decoration: none }
+img, svg { display: block; width: 100% }
+b { color: var(--blue); font-weight: 850 }
+.mono {
+  font: 500 8.3pt/1.23 Plex, monospace;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.sheet {
+  width: 210mm;
+  height: 297mm;
+  padding: 28pt 33pt 26pt;
+  display: grid;
+  grid-template-rows: 41pt minmax(0, 1fr) 22.5pt;
+  break-after: page;
+}
+.sheet:last-child { break-after: auto }
+header, footer, .brand, .inks, .folio > div, .meta, .section > div, .key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header { border-bottom: 1.75pt solid; padding-bottom: 9pt }
+/* Onest at 33.9pt has a 24pt cap height (32 whole CSS pixels in Chromium). */
+.brand { font: 850 33.9pt/1 Onest; letter-spacing: -.047em; gap: 6.5pt; align-items: baseline }
+.brand img { height: 1cap; width: auto }
+.folio { text-align: right; font-size: 9.2pt }
+.folio > div { margin-top: 3pt; color: var(--blue); display: block; font-size: 8.6pt }
+footer { border-top: 1pt solid; gap: 3.25%; padding-top: 3pt; white-space: nowrap }
+footer strong { flex: 1; font-weight: 500; text-wrap: wrap }
+.inks { transform: skewX(-20deg); gap: 1.6pt }
+.inks i { display: block; width: 4.1pt; height: 10pt; background: var(--ink) }
+.inks i:nth-child(2) { background: #00a7e4 }
+.inks i:nth-child(3) { background: #71dafc }
+footer .inks:nth-child(4) i:first-child { background: #ed0085 }
+footer .inks:nth-child(4) i:nth-child(2) { background: #ff92bf }
+footer .inks:nth-child(4) i:nth-child(3) { background: #ffcf00 }
+
+/* Measured strips never shrink. Only the unused room on each sheet is distributed. */
+main, .strip, article, .body { display: flex; flex-direction: column }
+.strip {
+  --gap: 9pt;
+  --gutter: 20pt;
+  position: relative;
+  padding: var(--gap) 0;
+  flex: 1 0 auto;
+}
+/* Let spare space collect above the source line in the briefs. */
+.strip:has(> .kicker) { flex-grow: 2 }
+.strip:where(:has(.lead.plain .share)) { --gap: 7pt }
+.strip.fit { --gap: 7.5pt }
+.strip.dense { --gap: 6.1pt }
+/* The tall numeral's ascent extends above its compact line box. */
+.strip:has(.lead.split) { padding-top: 9pt }
+.strip + .strip::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1.15pt solid;
+}
+.measuring .strip { flex-grow: 0 }
+.measuring .grid { align-items: start }
+.grid, .columns, .duo, .share, .feature-body {
+  display: grid;
+  gap: var(--gutter);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid { flex: 1; grid-template-columns: var(--tracks) }
+.grid > *, .columns > *, .feature-body > *, .duo > * { min-width: 0; position: relative }
+.grid > article + article::before, .columns > div + div::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(-.5 * var(--gutter));
+  border-left: var(--hair);
+}
+.meta { gap: 6pt; margin-bottom: var(--gap); color: var(--blue) }
+.meta :last-child { color: var(--muted); text-align: right }
+.section { border-bottom: var(--rule); padding-bottom: 8pt; margin-bottom: var(--gap) }
+.section > div { gap: 10pt; align-items: baseline }
+.section h2 { font-size: 43.2pt; letter-spacing: -.039em }
+.section span { flex-shrink: 0; color: var(--blue) }
+.section p, .copy, .aside, li {
+  font: 410 9.28pt/1.245 Literata, serif;
+  font-variation-settings: "opsz" 10;
+  letter-spacing: -.0054em;
+}
+.section p { font-size: 10.72pt; margin-top: 5pt }
+.body > p + p { margin-top: 3.35pt }
+.body > * + :not(p), .body > :not(p) + p { margin-top: var(--gap) }
+.body > h3 + p { margin-top: 0 !important }
+.body:empty, .meta:empty, figcaption:empty { display: none }
+.aside { font-size: 9pt }
+.aside strong { font: 600 9.2pt Onest; color: var(--blue) }
+.deck { font: 600 12.65pt/1.21 Onest; letter-spacing: -.012em; margin-bottom: var(--gap) }
+.lead > .meta { font-size: 8.7pt; margin-bottom: 4pt }
+.lead.plain > .meta { margin-bottom: 3pt }
+.lead.plain:has(.share) > .meta { margin-bottom: 1pt }
+.lead.plain > h1 { font-size: 58pt; line-height: .99; letter-spacing: -.04em; margin-bottom: 4pt }
+.lead.plain > .deck { max-width: 94%; margin-bottom: 6pt }
+.lead > h1 + .body { margin-top: 1pt }
+.lead .columns, .lead > .body > .copy { max-width: 100% }
+.columns { grid-template-columns: repeat(auto-fit, minmax(min(210pt, 100%), 1fr)) }
+.columns .body { gap: 0 }
+.end, .share, .figures { border-top: var(--rule); padding-top: var(--gap) }
+.end { display: flex; align-items: center; gap: 12pt; margin-top: var(--gap) }
+.end > :first-child { flex: 1; min-width: 0 }
+.share, .figures { align-items: center; border-bottom: var(--rule); padding-bottom: var(--gap) }
+.stat strong {
+  display: block;
+  line-height: .85;
+  color: var(--blue);
+  font-size: 134pt;
+  font-weight: 850;
+  letter-spacing: -.066em;
+}
+.stat p { margin-top: 0; font: 850 15.65pt/1.11 Onest; letter-spacing: -.028em }
+.key { gap: 4pt; font-size: 8pt; margin-top: 5pt }
+.key b { font-weight: 500 }
+.key span:nth-child(2) b { color: #b13600 }
+.key span:last-child { color: var(--muted) }
+.duo { align-items: center; grid-template-columns: .87fr 1.13fr; margin-bottom: var(--gap) }
+.duo h1 { font-size: 36.5pt; margin: 0; line-height: .99 }
+.duo .stat strong { font-size: 110pt }
+.duo .stat p { font-size: 13pt }
+.duo .bars { grid-template-columns: auto 1fr auto }
+.duo .chart .meta { align-items: start; font-size: 7.5pt }
+.duo .key { font-size: 7.6pt }
+.deck-credit { display: flex; align-items: center; gap: 12pt; margin-bottom: 4pt }
+.deck-credit .deck, .deck-credit .source { margin: 0; padding: 0 }
+.chart .meta { color: var(--ink); margin-bottom: 5pt; font-size: 8pt }
+.bars {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  gap: 4pt 12pt;
+  font: 600 9.6pt/1.12 Onest;
+  letter-spacing: -.01em;
+  align-items: center;
+}
+.bars b { font-size: 10.5pt; text-align: right }
+.bars > i { height: 9pt; position: relative; background: #ebebf1 }
+.bars i > i { position: absolute; height: 100%; background: var(--blue) }
+figcaption { font-size: 9.1pt; letter-spacing: -.004em; margin-top: 5pt; color: var(--muted) }
+.chart figcaption { font-size: 8.5pt }
+.source {
+  display: flex;
+  align-items: center;
+  gap: 7pt;
+  font: 600 10pt/1.18 Onest;
+  margin-top: auto;
+  padding-top: 7pt;
+}
+.qr { width: 49pt; flex: none }
+.source small { display: block; font-size: 7.85pt; font-weight: 400; color: var(--muted); margin-top: 5pt }
+.end .source { margin: 0; padding: 0 }
+.trend .source, .deck-credit .source {
+  flex-direction: column;
+  gap: 1pt;
+  font: 500 7.6pt Plex;
+  text-transform: uppercase;
+  text-align: center;
+  max-width: 22%;
+}
+.trend small, .deck-credit small { display: none }
+.continued { color: var(--blue); padding-top: 6pt }
+.kicker { display: flex; align-items: center; gap: 14pt; margin-bottom: var(--gap) }
+.kicker::before, .kicker::after { content: ""; border-top: var(--rule); flex: 1 }
+.kicker h2 { font-size: 10.95pt; letter-spacing: .14em; text-transform: uppercase }
+.brief h1 { font-size: 13.47pt; letter-spacing: -.025em; margin-bottom: 6pt; text-wrap: initial }
+.brief .copy { font-size: 10.1pt }
+.art img { max-height: 186pt; object-fit: contain }
+.art .mono { text-align: center; font-size: 7.5pt; letter-spacing: .005em }
+.feature-body .art .mono { margin-top: calc(5pt + 2mm) }
+.feature-body { grid-template-columns: var(--picture, 1fr 1fr); align-items: center }
+.feature h1 { font-size: 22pt }
+.grid > .article:not(:only-child) h1 { max-width: 78% }
+.timeline { display: flex; flex-wrap: wrap; gap: 8pt 13pt; justify-content: space-between }
+.timeline > div { display: flex; gap: 8pt; align-items: center; font-weight: 600; font-size: 9.7pt }
+.timeline b { font-size: 17.2pt; letter-spacing: -.034em }
+.chronology {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 4pt;
+  padding-top: 5pt;
+  border-color: var(--grey);
+}
+.chronology .source { grid-column: 2; grid-row: 1 / span 2 }
+.chronology > span { color: var(--muted); font: 500 7.6pt Plex; text-transform: uppercase }
+.chronology small { display: inline; font: inherit }
+.chronology small:not(:empty) { margin-left: 12pt }
+table { width: 100%; border-collapse: collapse; border-top: var(--rule); text-align: left }
+th, td { padding: 3pt 3pt 3pt 0; border-bottom: var(--hair); font: 600 9.65pt/1.18 Onest }
+th { font: 500 7.65pt/1.2 Plex; color: var(--muted); padding-top: 6pt }
+tr > :last-child { text-align: right; padding-right: 0 }
+td:last-child { color: var(--blue); font-weight: 850 }
+.data + .aside { margin-top: 5pt }
+blockquote { border-left: 3pt solid var(--orange); padding-left: 12pt; font: 600 15pt/1.2 Literata }
+cite { display: block; color: var(--blue); font: 500 8pt Plex; margin-top: 5pt }
+ul, ol { list-style: none; padding: 0 }
+li { display: flex; gap: 6pt }
+li > span { min-width: 13pt; color: var(--blue) }
+.code { border-block: var(--rule); padding: 7pt 0 }
+.code .mono { color: var(--blue) }
+pre { white-space: pre-wrap; font: 9pt/1.3 Plex; tab-size: 4 }
+.formula { text-align: center; font: 500 19pt/1.24 Literata }
+.formula figcaption { font-family: Onest }
+.edge { display: flex; align-items: center; gap: 6pt; margin: 6pt 0 }
+.node { display: inline-block; padding: 5pt; border: 1pt solid var(--blue); font-weight: 600 }
+.arrow { flex: 1; text-align: center; font: 8pt Plex; border-bottom: 1pt solid; position: relative }
+.arrow::after { content: ""; position: absolute; right: 0; bottom: -3pt; border: 2.5pt solid transparent; border-left: 4pt solid var(--ink); border-right: 0 }

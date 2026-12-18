@@ -1,11 +1,10 @@
-# Local development instructions and session files
 instructions/
 data/
 .env
 .idea/
 .venv/
 .DS_Store
-/docker-compose.local.yml
+docker-compose.local.yml
 __pycache__/
 *.py[cod]
 .pytest_cache/

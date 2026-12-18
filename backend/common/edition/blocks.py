@@ -26,6 +26,9 @@ class Share(Content):
     point_id: Key
     label: Text
     remainder_label: Text
+    counted_unit: Text | None = Field(
+        default=None, description="What the 100 marks count, phrased after 'из 100'."
+    )
     caption: Text
 
 

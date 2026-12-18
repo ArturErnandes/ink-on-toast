@@ -1,0 +1,8 @@
+-r edition.txt
+playwright==1.66.0
+qrcode==8.3.1
+pypdfium2==5.15.2
+Pillow==13.0.0
+zxing-cpp==3.2.2
+
+greenlet==3.5.6

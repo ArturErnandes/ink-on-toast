@@ -1,7 +1,7 @@
 x-postgres-env: &postgres-env
   POSTGRES_DB: ${POSTGRES_DB:-ink_on_toast}
   POSTGRES_USER: ${POSTGRES_USER:-ink_on_toast}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
 
 x-client-env: &client-env
   <<: *postgres-env
@@ -11,6 +11,16 @@ services:
   postgres:
     image: postgres:17-alpine
     environment: *postgres-env
+    # Compose interpolates all services, even when only offline layout was requested.
+    # Require the password at database startup, including for an existing data directory.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+        exec docker-entrypoint.sh "$$@"
+      - --
+    command: ["postgres"]
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -32,11 +42,23 @@ services:
         condition: service_healthy
     restart: "no"
 
+  layout:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.layout
+      target: layout
+    network_mode: none
+    init: true
+    shm_size: 256mb
+    volumes:
+      - ./data/layout:/app/output
+
   checks:
     profiles: [tools]
     build:
       context: .
-      dockerfile: dockerfiles/Dockerfile.migrate
+      dockerfile: dockerfiles/Dockerfile.layout
       target: checks
     environment: *client-env
     depends_on:

@@ -1,0 +1,34 @@
+FROM python:3.13-slim AS browser
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+COPY requirements/edition.txt requirements/layout.txt requirements/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install -r requirements/layout.txt && python -m pip check
+# Playwright's bundled Node runtime needs libatomic even to run its installer.
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && python -m playwright install-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
+RUN PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=120000 python -m playwright install --only-shell chromium
+
+FROM browser AS checks
+COPY requirements/ requirements/
+RUN python -m pip install --no-cache-dir -r requirements/dev.txt && python -m pip check
+COPY alembic.ini pyproject.toml ./
+COPY backend/ backend/
+COPY tests/ tests/
+COPY examples/ examples/
+COPY schemas/issue.schema.json schemas/
+USER 10001:10001
+ENV HOME=/tmp RUFF_CACHE_DIR=/tmp/ruff MYPY_CACHE_DIR=/tmp/mypy
+CMD ["sh", "-ec", "ruff check . && ruff format --check . && mypy && pytest -o cache_dir=/tmp/pytest"]
+
+FROM browser AS layout
+COPY backend/common/__init__.py backend/common/
+COPY backend/common/edition/ backend/common/edition/
+COPY backend/layout/ backend/layout/
+COPY examples/ examples/
+USER 1000:1000
+ENV HOME=/tmp
+ENTRYPOINT ["python", "-m", "layout"]
+CMD ["examples/002/issue.json", "--output", "/app/output"]
