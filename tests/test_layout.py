@@ -274,6 +274,9 @@ def test_personal_analysis_with_extended_blocks_and_no_source(tmp_path: Path) ->
     assert page["qr_verified"] == 0
     assert 0 < page["fill_ratio"] < 0.65
     assert info["warnings"] and info["status"] == "ready"
+    assert " | WARNING | file: layout | " in result.stderr
+    assert " | INFO | file: layout | func: main | Issue 002" in result.stdout
+    assert "Измерим расход" not in result.stdout + result.stderr
     [text] = printed_text(tmp_path)
     for phrase in ("Измерим расход", "Загрузить ОС", "x < 3", "Ваттметр", "E = P × t"):
         assert phrase in text
@@ -290,6 +293,8 @@ def test_excess_pages_are_a_draft_only(tmp_path: Path) -> None:
     assert any("limit" in error for error in info["errors"])
     assert list(tmp_path.glob("*/draft.pdf"))
     assert not list(tmp_path.glob("*/issue.pdf"))
+    assert " | ERROR | file: layout | func: main | Issue 002" in result.stderr
+    assert not result.stdout
     assert "Агенты обошли" not in result.stderr
 
 
@@ -374,6 +379,8 @@ def test_invalid_issue_never_publishes_or_echoes_private_content(tmp_path: Path)
     source.write_text('{"private": "Мой закрытый пост"}', encoding="utf-8")
     result = run_layout(source, tmp_path)
     assert result.returncode == 1
+    assert " | ERROR | file: layout | " in result.stderr
+    assert not result.stdout
     assert "invalid issue" in result.stderr.lower()
     assert "Мой закрытый пост" not in result.stderr
     assert "Traceback" not in result.stderr

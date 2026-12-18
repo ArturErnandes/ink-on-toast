@@ -1,13 +1,11 @@
-import logging
-
 from alembic import context
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
 from common.database import Base, database_url
+from common.logger import setup_logging
 
-logging.basicConfig(format="%(levelname)s %(message)s")
-logging.getLogger("alembic").setLevel(logging.INFO)
+setup_logging(stderr_only=True)
 
 if context.is_offline_mode():
     context.configure(dialect_name="postgresql", target_metadata=Base.metadata, literal_binds=True)
