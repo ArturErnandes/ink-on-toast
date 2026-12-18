@@ -1,0 +1,21 @@
+FROM python:3.13-slim AS wheels
+WORKDIR /build
+COPY requirements/common.txt requirements/print.txt requirements/
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev libcups2-dev \
+    && python -m pip wheel --no-cache-dir --wheel-dir=/wheels -r requirements/print.txt
+
+FROM python:3.13-slim AS printing
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend HOME=/tmp
+RUN apt-get update && apt-get install -y --no-install-recommends libcups2t64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --uid 1000 --user-group --no-create-home toast
+COPY requirements/common.txt requirements/print.txt requirements/
+RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \
+    python -m pip install --no-cache-dir --no-index --find-links=/wheels -r requirements/print.txt \
+    && python -m pip check
+COPY backend/common/ backend/common/
+COPY backend/printing/ backend/printing/
+USER 1000:1000
+ENTRYPOINT ["timeout", "--kill-after=5s", "60s", "python", "-m", "printing"]
+CMD ["--help"]
