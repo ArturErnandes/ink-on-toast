@@ -1,0 +1,1 @@
+"""Offline news collection tests."""

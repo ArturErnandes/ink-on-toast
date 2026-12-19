@@ -1,0 +1,12 @@
+FROM python:3.13-slim AS news
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend
+COPY requirements/common.txt requirements/news.txt requirements/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install -r requirements/news.txt && python -m pip check
+
+COPY backend/common/ backend/common/
+COPY backend/news/ backend/news/
+USER 10001:10001
+ENTRYPOINT ["python", "-m", "news"]
+CMD ["--help"]

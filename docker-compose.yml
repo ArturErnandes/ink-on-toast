@@ -100,6 +100,22 @@ services:
         bind:
           create_host_path: false
 
+  # One-shot registry and collection commands. No access to host files or CUPS.
+  news:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.news
+      target: news
+    environment: *client-env
+    networks: [default]
+    init: true
+    read_only: true
+    restart: "no"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # The ordinary PDF check has no access to CUPS, PostgreSQL or the network.
   print:
     <<: *print

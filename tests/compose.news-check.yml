@@ -1,0 +1,7 @@
+# Keep the test database in memory and leave stdin free for the optional registry.
+services:
+  postgres:
+    volumes: !override
+      - type: tmpfs
+        target: /var/lib/postgresql/data
+    restart: "no"

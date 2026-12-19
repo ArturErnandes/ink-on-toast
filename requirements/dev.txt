@@ -1,5 +1,6 @@
 -r migrate.txt
 -r layout.txt
+-r news.txt
 mypy==1.20.2
 pypdf==7.4.1
 pytest==9.2.0

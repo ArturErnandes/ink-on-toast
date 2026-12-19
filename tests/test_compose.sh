@@ -12,6 +12,15 @@ docker compose --env-file /dev/null -f docker-compose.yml --profile tools --prof
 import json, sys
 config = json.load(sys.stdin)
 services = config["services"]
+news = services["news"]
+assert news["profiles"] == ["tools"]
+assert news["build"]["target"] == "news"
+assert news["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+assert set(news["networks"]) == {"default"}
+assert set(news["environment"]) == {
+    "POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_DB", "POSTGRES_PASSWORD"
+}
+assert news["read_only"] and not news.get("volumes") and not news.get("ports")
 archive = services["archive"]
 assert archive["build"]["target"] == "archive"
 assert archive["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
