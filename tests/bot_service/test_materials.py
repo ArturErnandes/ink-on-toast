@@ -79,3 +79,17 @@ def test_a_link_does_not_become_an_outbound_search(db: Engine) -> None:
         item = s.scalars(select(Material)).one()
         assert item.url == url and item.kind == "link" and item.priority
     assert not research.requests(db, 1)
+
+
+def test_card_separates_the_original_and_comment_and_quotes_untrusted_text(db: Engine) -> None:
+    chat = Chat(db)
+    chat.say("Задача <i>А</i> & Б")
+    chat.tap("В редакцию")
+    chat.tap("Добавить комментарий")
+    view = chat.say("Что значит </blockquote>?")["text"]
+    assert "<blockquote>Задача &lt;i&gt;А&lt;/i&gt; &amp; Б</blockquote>" in view
+    assert "<b>Комментарий</b>" in view
+    assert "<blockquote>Что значит &lt;/blockquote&gt;?</blockquote>" in view
+    before = chat.tap("Изменить комментарий")
+    assert "Что значит &lt;/blockquote&gt;?" in before["text"]
+    assert "Что значит &lt;/blockquote&gt;?" in chat.tap("Отмена")["text"]

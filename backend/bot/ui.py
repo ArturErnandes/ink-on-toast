@@ -1,8 +1,8 @@
-"""Render Telegram screens. Only the title and the icon use HTML."""
+"""Render native Telegram messages. Only the renderer emits HTML tags."""
 
 from dataclasses import dataclass, field
 from html import escape
-from typing import Any
+from typing import Any, Literal
 
 type Data = dict[str, Any]
 
@@ -35,10 +35,23 @@ class Button:
 type Rows = list[list[Button]]
 
 
+@dataclass(frozen=True)
+class Line:
+    """An optional icon and bold label, then plain text, a note or a quotation."""
+
+    text: str = ""
+    bold: str = ""
+    icon: str = ""
+    style: Literal["plain", "note", "quote"] = "plain"
+
+
+type Lines = list[str | Line]
+
+
 @dataclass
 class Screen:
     title: str
-    body: str = ""
+    body: str | Lines = ""
     icon: str = ""
     rows: Rows = field(default_factory=list)
     prompt: str | None = None
@@ -60,13 +73,13 @@ def home(*, empty: bool) -> Screen:
     if empty:
         return Screen(
             "Ink on Toast",
-            "С какой темы начать?\nК каждой теме можно добавить ленты и каналы.",
+            "О чём писать в газете?\n\nК первой теме можно добавить ленты и каналы.",
             "signature",
             [[NEW_TOPIC], [NEW_REQUEST], [MATERIALS, REQUESTS]],
         )
     return Screen(
         "Ink on Toast",
-        "Пересланные посты и идеи получают приоритет при отборе.",
+        "Пересланные посты, ссылки и идеи получают приоритет при отборе.",
         "signature",
         [
             [NEW_REQUEST],
@@ -85,18 +98,58 @@ def clip(text: str, limit: int) -> str:
     return encoded[: (limit - 1) * 2].decode("utf-16-le", "ignore").rstrip() + "…"
 
 
-def render(screen: Screen, token: str, *, custom: bool = True) -> Data:
-    text = f"<b>{escape(clip(screen.title, 240))}</b>"
-    if screen.icon:
-        emoji_id, icon = ICONS[screen.icon]
-        if custom:
-            icon = f'<tg-emoji emoji-id="{emoji_id}">{icon}</tg-emoji>'
-        text = icon + " " + text
+def plural(count: int, one: str, few: str, many: str) -> str:
+    if 11 <= count % 100 <= 14:
+        return many
+    if count % 10 == 1:
+        return one
+    return few if 2 <= count % 10 <= 4 else many
+
+
+def _message(screen: Screen, custom: bool) -> str:
+    # Count visible UTF-16 units. Truncate before escaping so entities and tags stay intact.
+    remaining = 4000
+    parts: list[str] = []
+
+    def append(value: str, tag: str = "") -> None:
+        nonlocal remaining
+        if not value or remaining <= 0:
+            return
+        value = clip(value, remaining)
+        remaining -= len(value.encode("utf-16-le")) // 2
+        safe = escape(value)
+        parts.append(f"<{tag}>{safe}</{tag.split()[0]}>" if tag else safe)
+
+    title = Line(bold=clip(screen.title, 240), icon=screen.icon)
+    lines: Lines = [title]
     if screen.body:
-        text += "\n" + escape(clip(screen.body, 3800))
+        lines.extend([screen.body] if isinstance(screen.body, str) else screen.body)
+    for index, row in enumerate(lines):
+        line = Line(row) if isinstance(row, str) else row
+        if index:
+            append("\n")
+        if line.icon:
+            emoji_id, icon = ICONS[line.icon]
+            append(icon, f'tg-emoji emoji-id="{emoji_id}"' if custom else "")
+            append(" ")
+        if line.bold:
+            append(line.bold, "b")
+            if line.text:
+                append(" ")
+        tag = ""
+        if line.style == "note":
+            tag = "i"
+        if line.style == "quote":
+            long = len(line.text) > 240 or line.text.count("\n") >= 3
+            tag = "blockquote expandable" if long else "blockquote"
+        append(line.text, tag)
+    return "".join(parts)
+
+
+def render(screen: Screen, token: str, *, custom: bool = True) -> Data:
     result: Data = {
         "parse_mode": "HTML",
-        "text": text,
+        "text": _message(screen, custom),
         "link_preview_options": {"is_disabled": True},
     }
     keyboard: list[list[Data]] = []

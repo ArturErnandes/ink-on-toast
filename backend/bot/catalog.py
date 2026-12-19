@@ -10,14 +10,17 @@ from common.telegram import Dialog
 from news import NewsError, registry
 from news.web import endpoint
 
-from .ui import NEW_TOPIC, PAGE_SIZE, Button, Screen, back, clip, pager
+from .ui import MAIN, NEW_TOPIC, PAGE_SIZE, Button, Line, Lines, Screen, back, clip, pager, plural
 
 
 def _topic_input(key: str = "", draft: str | None = None, error: str = "") -> Screen:
     cancel = "choose_topic" if draft else f"topic:{key}" if key else "topics"
     return Screen(
         "Название темы" if key else "Новая тема",
-        error or ("Как теперь назвать тему?" if key else "Как назвать тему?"),
+        [
+            error or ("Как теперь назвать тему?" if key else "О чём собирать новости?"),
+            Line("Одна строка, до 50 символов.", style="note"),
+        ],
         "topics",
         [[Button("Отмена", cancel)]],
         prompt=f"name_topic:{key}",
@@ -39,26 +42,34 @@ def _topics(session: Session, page: int, draft: str | None) -> Screen:
     if draft:
         rows = pager(labels, "choose_topic", page)
         return Screen(
-            "К какой теме отнести источник?",
-            "",
+            "К какой теме добавить источник?",
+            "Можно выбрать тему из списка или создать новую.",
             "topics",
             [*rows, [NEW_TOPIC], [Button("Отмена", "sources")]],
             draft=draft,
         )
     rows = pager(labels, "topics", page)
-    return Screen(
-        "Темы", "В сборе участвуют только включённые темы.", "topics", [*rows, [NEW_TOPIC], back()]
-    )
+    desc = "По отключённым темам новости не собираются." if labels else "С какой темы начать?"
+    return Screen("Темы", desc, "topics", [*rows, [NEW_TOPIC], [MAIN]])
 
 
 def _topic(session: Session, key: str, *, created: bool = False) -> Screen:
     topic = session.get_one(Topic, key)
-    count = session.scalar(
+    count = session.scalars(
         select(func.count()).select_from(SourceTopic).where(SourceTopic.topic_key == key)
-    )
-    status = "Тема включена." if topic.enabled else "Тема отключена."
-    desc = "Тема добавлена." if created else status
-    desc += f" Источников — {count}." if count else " Источников пока нет."
+    ).one()
+    state = "Тема включена." if topic.enabled else "Тема отключена."
+    desc: Lines = ["Тема добавлена." if created else state]
+    if count:
+        desc.append(
+            Line(
+                plural(count, "источник", "источника", "источников"),
+                bold=str(count),
+                icon="sources",
+            )
+        )
+    else:
+        desc.append("Можно добавить первую ленту или канал.")
     toggle = (
         Button("Отключить", f"topic_off:{key}")
         if topic.enabled
@@ -93,15 +104,15 @@ def _sources(session: Session, page: int) -> Screen:
         buttons.append(Button(name, f"source:{src.key}", "star" if src.priority else ""))
     rows = pager(buttons, "sources", page)
     desc = (
-        "Новости поступают из RSS и Atom. Чтение каналов Telegram пока отключено."
+        "Новости поступают из RSS и Atom."
         if buttons
         else "Можно добавить ленту RSS, Atom или публичный канал."
     )
     return Screen(
         "Источники",
-        desc,
+        [desc, Line("Чтение каналов Telegram пока отключено.", style="note")],
         "sources",
-        [*rows, [Button("Добавить источник", "new_source", "sources")], back()],
+        [*rows, [Button("Добавить источник", "new_source", "sources")], [MAIN]],
     )
 
 
@@ -115,17 +126,26 @@ def _source(session: Session, key: str, *, created: bool = False) -> Screen:
             .order_by(Topic.name)
         )
     )
-    desc = "Источник добавлен.\n" if created else ""
-    desc += src.url + "\nТемы · " + clip(", ".join(t.name for t in topics), 850)
-    desc += "\nПриоритет · " + ("повышенный" if src.priority else "обычный")
+    desc: Lines = [
+        src.url,
+        "",
+        Line(
+            "· " + clip(", ".join(t.name for t in topics), 850),
+            bold="Тема" if len(topics) == 1 else "Темы",
+        ),
+        Line("· повышенный" if src.priority else "· обычный", bold="Приоритет"),
+        "",
+    ]
+    if created:
+        desc.append("Источник добавлен.")
     if not src.enabled:
-        desc += "\nИсточник отключён."
+        desc.append("Источник отключён.")
     elif src.kind == "telegram":
-        desc += "\nКанал в списке. Чтение пока отключено."
+        desc.append(Line("Чтение каналов Telegram пока отключено.", style="note"))
     elif not any(t.enabled for t in topics):
-        desc += "\nВсе темы отключены."
-    else:
-        desc += "\nИсточник включён."
+        desc.append("Все темы отключены. Лента не участвует в сборе.")
+    elif not created:
+        desc.append("Лента включена.")
     toggle = (
         Button("Отключить", f"source_off:{key}")
         if src.enabled
@@ -154,11 +174,11 @@ def _tags(session: Session, mode: str, arg: str) -> Screen:
     selected = set(
         session.scalars(select(SourceTopic.topic_key).where(SourceTopic.source_key == key))
     )
-    desc = "Выбранные темы отмечены галочкой. Изменения сохраняются сразу."
+    desc = "Нажатие добавляет или снимает отметку. Изменения сохраняются сразу."
     if mode != "tags":
         topic, _, suffix = suffix.partition(":")
         if mode == "tag_off" and selected == {topic}:
-            desc = "Нужна хотя бы одна тема. Сначала можно добавить другую."
+            desc = "Нужна хотя бы одна тема. Можно выбрать другую, а затем убрать эту."
         else:
             if mode == "tag_on":
                 selected.add(topic)
@@ -180,7 +200,14 @@ def _tags(session: Session, mode: str, arg: str) -> Screen:
 def _source_input(key: str = "", error: str = "") -> Screen:
     return Screen(
         "Новый источник",
-        error or "HTTPS-ссылка на RSS или Atom либо @имя публичного канала.",
+        [
+            error or "Нужна ссылка на ленту или имя канала.",
+            "",
+            Line("· HTTPS-ссылка на RSS или Atom", bold="Лента"),
+            Line("· имя публичного канала с @", bold="Telegram"),
+            "",
+            Line("Чтение каналов пока отключено.", style="note"),
+        ],
         "sources",
         [[Button("Отмена", f"topic:{key}" if key else "sources")]],
         prompt=f"address:{key}",
@@ -197,11 +224,13 @@ def _add_source(session: Session, text: str, key: str) -> Screen:
                 raise NewsError("Invalid feed URL")
             spec = registry.SourceSpec("feed-" + token_hex(6), host, text, (key,))
     except NewsError:
-        return _source_input(key, "Нужна публичная HTTPS-ссылка на ленту или @имя канала.")
+        return _source_input(key, "Не удалось распознать адрес.")
     existing = session.scalar(select(Source.key).where(Source.url == spec.url))
     if existing:
         return Screen(
-            "Источник уже в списке.",
+            "Источник уже в списке",
+            "В карточке можно изменить темы и приоритет.",
+            "sources",
             rows=[
                 [Button("Показать", f"source:{existing}")],
                 back("sources"),
@@ -216,11 +245,13 @@ def _add_source(session: Session, text: str, key: str) -> Screen:
 def input_text(session: Session, mode: str, key: str, text: str, draft: str | None) -> Screen:
     if mode == "address":
         return _add_source(session, text, key)
-    if len(text) > 50 or not text.isprintable():
-        return _topic_input(key, draft, "Нужно название в одну строку до 50 символов.")
+    if len(text) > 50:
+        return _topic_input(key, draft, "Название слишком длинное.")
+    if not text.isprintable():
+        return _topic_input(key, draft, "В названии есть перенос строки или скрытый символ.")
     names = session.scalars(select(Topic.name).where(Topic.key != key))
     if any(name.casefold() == text.casefold() for name in names):
-        return _topic_input(key, draft, "Такая тема уже есть. Подойдёт другое название.")
+        return _topic_input(key, draft, "Такая тема уже есть. Нужно другое название.")
     if key:
         registry.edit_topic(session, key, name=text)
         return _topic(session, key)

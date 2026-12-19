@@ -34,3 +34,49 @@ def test_data_is_plain_text_and_actions_stay_server_side() -> None:
     assert "icon_custom_emoji_id" not in data
     assert "\n" not in data["text"]
     assert len(data["callback_data"].encode()) <= 64 and "kkk" not in data["callback_data"]
+
+
+def test_rich_lines_escape_text_keep_tags_balanced_and_support_standard_icons() -> None:
+    from html import unescape
+
+    from bot.ui import Line
+
+    page = Screen(
+        "Тест",
+        [
+            Line("в очереди", bold="1 < 2", icon="queue"),
+            "",
+            Line("без <a>ссылок</a>", style="note"),
+            Line("текст</blockquote>&", style="quote"),
+            Line("🪐" * 4096, style="quote"),
+        ],
+    )
+    rich = render(page, "test")["text"]
+    plain = render(page, "test", custom=False)["text"]
+    assert '<tg-emoji emoji-id="5273761983089389269">' in rich
+    assert re.sub(r"</?tg-emoji[^>]*>", "", rich) == plain
+    assert "📋 <b>1 &lt; 2</b> в очереди" in plain
+    assert "<i>без &lt;a&gt;ссылок&lt;/a&gt;</i>" in plain
+    assert "<blockquote>текст&lt;/blockquote&gt;&amp;</blockquote>" in plain
+    assert "<blockquote expandable>" in plain
+    assert plain.endswith("…</blockquote>")
+    assert len(unescape(re.sub("<[^>]+>", "", plain)).encode("utf-16-le")) <= 8192
+
+
+def test_status_uses_russian_number_forms() -> None:
+    from bot.ui import plural
+
+    for count, expected in (
+        (0, "лент"),
+        (1, "лента"),
+        (2, "ленты"),
+        (5, "лент"),
+        (11, "лент"),
+        (14, "лент"),
+        (21, "лента"),
+        (34, "ленты"),
+        (111, "лент"),
+        (112, "лент"),
+        (121, "лента"),
+    ):
+        assert plural(count, "лента", "ленты", "лент") == expected

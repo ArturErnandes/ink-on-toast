@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from common.telegram import Material, MaterialKey
 
-from .ui import PAGE_SIZE, Button, Data, Screen, back, clip, pager
+from .ui import MAIN, PAGE_SIZE, Button, Data, Line, Lines, Screen, back, clip, pager
 
 NAMES = {"post": "Пост", "link": "Ссылка", "idea": "Идея"}
 PUBLIC_NAME = r"[a-zA-Z][a-zA-Z0-9_]{0,31}"
@@ -115,8 +115,12 @@ def listing(session: Session, page: int) -> Screen:
         for m in session.scalars(query)
     ]
     title = f"Материалы · {count}" if count else "Материалы"
-    desc = "Посты, ссылки и идеи для отбора." if count else "Здесь появятся посты, ссылки и идеи."
-    return Screen(title, desc, "paper", [*pager(buttons, "materials", page), back()])
+    desc = (
+        "У материалов со звездой выше приоритет при отборе."
+        if count
+        else "Пока пусто. Сюда попадут пересланные посты, ссылки и идеи для газеты."
+    )
+    return Screen(title, desc, "paper", [*pager(buttons, "materials", page), [MAIN]])
 
 
 def card(item: Material, view: str = "detail") -> Screen:
@@ -124,30 +128,37 @@ def card(item: Material, view: str = "detail") -> Screen:
     if item.removed:
         title = "Материал убран." if view == "remove" else "Материал уже убран."
         return Screen(
-            title, rows=[[Button("Вернуть", f"restore:{key}"), Button("К списку", "materials")]]
+            title,
+            "Его можно вернуть в список для отбора.",
+            "paper",
+            [[Button("Вернуть", f"restore:{key}"), Button("К списку", "materials", "paper")]],
         )
     icon = "star" if item.priority else "paper"
     name = NAMES[item.kind]
+    text: Lines = []
     if view == "first":
         verb = "сохранён" if item.kind == "post" else "сохранена"
         title = f"{name} {verb} с приоритетом."
-        text = "Добавить комментарий?"
+        text.append("Добавить комментарий?")
     else:
         title = f"{name} № {key}"
         if view == "repeat":
             title = f"{name} уже в материалах."
         if view == "commented":
             title, icon = "Комментарий сохранён.", "comment"
-        text = clip(item.body, 900)
+        text.append("Приоритет выше обычного" if item.priority else "Обычный приоритет")
+        if item.body:
+            text.extend(["", Line(clip(item.body, 900), style="quote")])
         if item.url:
-            text += ("\n" if text else "") + clip(item.url, 1000)
-        text += "\n\n" + (
-            "С приоритетом. Публикация зависит от отбора."
-            if item.priority
-            else "На общих основаниях."
-        )
+            text.append(clip(item.url, 1000))
         if item.comment:
-            text += "\n\nКомментарий\n" + clip(item.comment, 1600)
+            text.extend(
+                [
+                    "",
+                    Line(bold="Комментарий", icon="comment"),
+                    Line(clip(item.comment, 1600), style="quote"),
+                ]
+            )
     priority = (
         Button("Снять приоритет", f"normal:{key}")
         if item.priority
@@ -158,8 +169,7 @@ def card(item: Material, view: str = "detail") -> Screen:
         [Button(label, f"comment:{key}", "comment")],
         [priority, Button("Убрать", f"remove:{key}")],
     ]
-    if view != "first":
-        rows.append(back("materials"))
+    rows.append([MAIN] if view == "first" else back("materials"))
     return Screen(title, text, icon, rows)
 
 
@@ -173,9 +183,16 @@ def action(session: Session, mode: str, key: int, text: str = "") -> Screen:
         return card(item)
     if mode == "comment":
         if not text:
+            description: Lines = ["На что обратить внимание при отборе?"]
+            if item.comment:
+                description = [
+                    Line(clip(item.comment, 1600), style="quote"),
+                    "",
+                    "Новое сообщение заменит этот комментарий.",
+                ]
             return Screen(
-                "Комментарий",
-                "Что важно учесть при подготовке материала?",
+                "Изменить комментарий" if item.comment else "Комментарий",
+                description,
                 "comment",
                 [[Button("Отмена", f"card:{key}")]],
                 prompt=f"comment:{key}",

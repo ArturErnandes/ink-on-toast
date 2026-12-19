@@ -8,47 +8,74 @@ from common.news import ResearchRequest, Source, SourceTopic, Topic
 from common.print_job import PrintJob, State
 from common.telegram import Material
 
-from .ui import MATERIALS, REQUESTS, Screen, back
+from .ui import MAIN, MATERIALS, NEW_REQUEST, REQUESTS, Line, Lines, Screen, plural
 
 PRINT_STATE = {
-    State.SUBMITTING: "идёт отправка",
-    State.UNKNOWN: "результат неизвестен",
-    State.PENDING: "в очереди",
-    State.HELD: "на удержании",
-    State.PROCESSING: "в обработке",
-    State.STOPPED: "остановлено",
-    State.CANCELED: "отменено",
-    State.ABORTED: "прервано",
-    State.COMPLETED: "CUPS завершил задание",
-    State.COMPLETED_WITH_WARNINGS: "завершено с предупреждениями",
-    State.COMPLETED_WITH_ERRORS: "завершено с ошибками",
+    State.SUBMITTING: "Задание отправляется на печать.",
+    State.UNKNOWN: "Результат неизвестен.",
+    State.PENDING: "Задание в очереди.",
+    State.HELD: "Задание отложено.",
+    State.PROCESSING: "Задание в работе.",
+    State.STOPPED: "Печать остановлена.",
+    State.CANCELED: "Задание отменено.",
+    State.ABORTED: "Печать прервана.",
+    State.COMPLETED: "CUPS завершил задание.",
+    State.COMPLETED_WITH_WARNINGS: "Задание завершено с предупреждениями.",
+    State.COMPLETED_WITH_ERRORS: "Задание завершено с ошибками.",
 }
 
 
 def status(session: Session) -> Screen:
-    feeds = session.scalar(
+    feeds = session.scalars(
         select(func.count(Source.key.distinct()))
         .select_from(Source)
         .join(SourceTopic)
         .join(Topic)
         .where(Source.enabled, Source.kind != "telegram", Topic.enabled)
-    )
-    materials = session.scalar(select(func.count()).select_from(Material).where(~Material.removed))
-    requests = session.scalar(
+    ).one()
+    materials = session.scalars(
+        select(func.count()).select_from(Material).where(~Material.removed)
+    ).one()
+    requests = session.scalars(
         select(func.count()).select_from(ResearchRequest).where(ResearchRequest.state == "queued")
-    )
+    ).one()
     issue = session.scalar(
-        select(func.max(Edition.number)).where(Edition.state == PublicationState.READY)
+        select(Edition)
+        .where(Edition.state == PublicationState.READY)
+        .order_by(Edition.number.desc())
+        .limit(1)
     )
-    job = session.scalar(select(PrintJob).order_by(PrintJob.updated_at.desc()).limit(1))
-    lines = [
-        f"Активных лент — {feeds}.",
-        f"Материалов для отбора — {materials}.",
-        f"Запросов в очереди — {requests}.",
+    job = session.scalar(
+        select(PrintJob).order_by(PrintJob.updated_at.desc(), PrintJob.issue_number.desc()).limit(1)
+    )
+
+    lines: Lines = [
         "",
-        f"Последний выпуск в архиве — № {issue:03d}." if issue else "Готовых выпусков пока нет.",
-        f"Журнал печати · № {job.issue_number:03d} · {PRINT_STATE[job.state]}."
-        if job
-        else "Журнал печати пуст.",
+        Line(
+            plural(feeds, "активная лента", "активные ленты", "активных лент"),
+            str(feeds),
+            "sources",
+        ),
+        Line(
+            plural(materials, "материал", "материала", "материалов") + " для отбора",
+            str(materials),
+            "paper",
+        ),
+        Line(
+            plural(requests, "запрос", "запроса", "запросов") + " в очереди", str(requests), "queue"
+        ),
+        "",
     ]
-    return Screen("Статус", "\n".join(lines), "status", [[REQUESTS, MATERIALS], back()])
+    if issue:
+        lines.append(Line(f"· № {issue.number:03d} · {issue.date:%d.%m.%Y}", bold="В архиве"))
+    else:
+        lines.append("В архиве пока нет выпусков.")
+    if job:
+        lines.extend([Line(f"· № {job.issue_number:03d}", bold="Печать"), PRINT_STATE[job.state]])
+    elif issue:
+        lines.append("Заданий на печать пока нет.")
+
+    rows = [[MATERIALS, REQUESTS], [MAIN]]
+    if not materials and not requests:
+        rows.insert(0, [NEW_REQUEST])
+    return Screen("Статус газеты", lines, "status", rows)

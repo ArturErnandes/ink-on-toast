@@ -11,7 +11,7 @@ from common.telegram import Dialog, MaterialKey
 
 from . import catalog, materials, requests
 from .status import status
-from .ui import MAIN, Button, Data, Screen, home
+from .ui import MAIN, Button, Data, Line, Screen, home
 
 
 @dataclass
@@ -28,7 +28,11 @@ class Desk:
         text = (message.get("text") or message.get("caption") or "").strip()
         number = int(message["message_id"])
         if re.search(r"[\x00\ud800-\udfff]", text):
-            return Screen("Не удалось прочитать текст.", "Нужно новое сообщение.", rows=[[MAIN]])
+            return Screen(
+                "Не удалось прочитать текст",
+                "Можно прислать его ещё раз без форматирования.",
+                rows=[[MAIN]],
+            )
         if "forward_origin" in message or "text" not in message:
             # A caption or forwarded slash command is always editorial content.
             original = materials.public_original(message)
@@ -44,14 +48,20 @@ class Desk:
             ):
                 return None
             return Screen(
-                "У материала нет текста или ссылки.",
-                "Нужно краткое описание.",
+                "О чём этот материал?",
+                [
+                    "У поста нет текста или публичной ссылки. Нужно короткое описание.",
+                    "",
+                    Line("Фото и видео не скачиваются.", style="note"),
+                ],
                 "paper",
                 [[requests.CANCEL]],
                 prompt=describe,
             )
         if not text:
-            return Screen("Нужен текст.", rows=[[MAIN]])
+            return Screen(
+                "В сообщении нет текста", "Можно прислать вопрос или ссылку.", rows=[[MAIN]]
+            )
         if text.startswith("/"):
             parts = text.split(maxsplit=1)
             command, _, target = parts[0].lower().partition("@")
@@ -62,27 +72,14 @@ class Desk:
             if command == "/status":
                 return status(self.session)
             if command == "/cancel":
-                if not prompt:
-                    latest = self.session.scalar(
-                        select(Dialog)
-                        .where(
-                            Dialog.bot_id == self.bot_id,
-                            Dialog.owner_id == self.owner,
-                            Dialog.draft.is_not(None),
-                            Dialog.origin_id.is_not(None),
-                        )
-                        .order_by(Dialog.origin_id.desc())
-                        .limit(1)
-                    )
-                    if latest:
-                        self.session.delete(latest)
-                        return Screen("Последний черновик удалён.", rows=[[MAIN]])
-                return Screen("Ввод отменён.", rows=[[MAIN]])
+                return self.cancel(prompt)
             if command == "/research":
                 if len(parts) == 1:
                     return requests.new()
                 return requests.submit(self.session, self.delivery(number), parts[1])
-            return Screen("Такой команды нет.", "Список команд — в «Меню».", rows=[[MAIN]])
+            return Screen(
+                "Неизвестная команда", "Список основных команд есть в «Меню».", rows=[[MAIN]]
+            )
         if prompt and prompt.prompt:
             mode, _, arg = prompt.prompt.partition(":")
             if mode == "research":
@@ -101,6 +98,7 @@ class Desk:
             return requests.confirm(text, number)
         return Screen(
             "Что сделать с текстом?",
+            icon="comment",
             rows=[
                 [
                     Button("В редакцию", "idea", "paper"),
@@ -112,6 +110,33 @@ class Desk:
             origin_id=number,
         )
 
+    def cancel(self, prompt: Dialog | None) -> Screen | None:
+        if prompt:
+            # Reuse the input screen's cancel destination, never a write action.
+            if len(prompt.actions) == 1 and prompt.actions[0].partition(":")[0] in (
+                "card",
+                "topic",
+                "topics",
+                "sources",
+                "choose_topic",
+            ):
+                return self.action(prompt.actions[0], prompt)
+            return self.home()
+        latest = self.session.scalar(
+            select(Dialog)
+            .where(
+                Dialog.bot_id == self.bot_id,
+                Dialog.owner_id == self.owner,
+                Dialog.draft.is_not(None),
+                Dialog.origin_id.is_not(None),
+            )
+            .order_by(Dialog.origin_id.desc())
+            .limit(1)
+        )
+        if latest:
+            self.session.delete(latest)
+        return self.home()
+
     def home(self) -> Screen:
         return home(empty=self.session.scalar(select(Topic.key).limit(1)) is None)
 
@@ -119,10 +144,8 @@ class Desk:
         mode, _, arg = route.partition(":")
         if mode == "status":
             return status(self.session)
-        if mode == "home":
+        if mode in ("home", "cancel"):
             return self.home()
-        if mode == "cancel":
-            return Screen("Ввод отменён." if dialog.prompt else "Текст не сохранён.", rows=[[MAIN]])
         if mode == "research":
             return requests.new()
         if mode == "requests":
@@ -142,5 +165,5 @@ class Desk:
             if mode == "idea":
                 return materials.save(self.session, "idea", dialog.draft, key)
         return catalog.action(self.session, mode, arg, dialog) or Screen(
-            "Это меню устарело.", rows=[[MAIN]]
+            "Это меню устарело", "Можно открыть главное меню заново.", rows=[[MAIN]]
         )

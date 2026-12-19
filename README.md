@@ -106,7 +106,7 @@ buttons appear under messages. A fresh registry starts with **Создать т�
 | Text | **В редакцию** saves an idea. **Исследовать** asks for confirmation. **Отмена** discards the draft. |
 | `/research` followed by a topic | The bot confirms a saved request with a number. A separate **Запросы** screen lists active requests and offers cancellation. Typing “поищи…” requires confirmation. |
 | **Темы** and **Источники** | Manage the same registry as the news CLI. Use a public RSS or Atom HTTPS address or a channel's `@username`. A source can have several topics. |
-| **Статус** or `/status` | Read counts, the latest ready edition and the print ledger. This does not query a printer. |
+| **Статус** or `/status` | See active feeds, materials for review and queued requests. The latest archived edition and the latest print record can refer to different issue numbers. The bot never queries the printer. |
 
 The bot keeps text, captions and available public post links. It never downloads media.
 An album forms one card. A post without text or a public link needs a description.
@@ -115,7 +115,10 @@ card from selection and **Вернуть** restores it. The record remains in Po
 
 Pending choices survive restarts for 24 hours. Accepting or cancelling deletes the draft
 in the same transaction. Expired choices are rejected and cleaned up on startup and during polling.
-Use `/cancel` to stop the current text prompt or discard the latest unresolved text.
+**Отмена** returns to the main menu from a text choice or a new research request.
+When editing a topic or a material's comment, it returns to the original card.
+The command `/cancel` follows the same navigation for an active text prompt. Without
+a prompt it discards only the latest unresolved text and opens the main menu.
 This cleanup does not erase Telegram history or database backups.
 
 Research uses only explicitly submitted text. The bot queues it locally for future
