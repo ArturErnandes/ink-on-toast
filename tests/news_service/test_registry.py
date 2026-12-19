@@ -12,12 +12,15 @@ def test_bootstrap_preserves_edits_and_private_choices(db: Engine) -> None:
     from news import registry as reg
 
     channels = [reg.channel(f"sample_{i}", "ai", 10 if not i else 0) for i in range(5)]
-    assert reg.initialize(db, channels) == 41
+    assert reg.initialize(db, channels) == 39
     with Session(db) as session:
         sources = list(session.scalars(select(Source)))
-        assert len({s.url for s in sources}) == 41
+        keys = {s.key for s in sources}
+        assert keys.isdisjoint({"ai2", "latentspace"})
+        assert "finextra" in keys
+        assert len({s.url for s in sources}) == 39
         assert Counter(s.kind for s in sources) == {
-            "feed": 29,
+            "feed": 27,
             "telegram": 5,
             "github": 1,
             "hf-daily": 1,
@@ -27,7 +30,7 @@ def test_bootstrap_preserves_edits_and_private_choices(db: Engine) -> None:
             "anthropic": 1,
             "meta": 1,
         }
-        assert {s.key for s in sources} == set(session.scalars(select(SourceTopic.source_key)))
+        assert keys == set(session.scalars(select(SourceTopic.source_key)))
         assert sum(s.url == "https://huggingface.co/blog/feed.xml" for s in sources) == 1
         assert max(sources, key=lambda s: s.priority).name == "@sample_0"
     reg.edit_source(db, "openai", name="My lab", enabled=False, priority=9, topics=["tech"])

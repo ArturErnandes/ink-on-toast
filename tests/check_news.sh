@@ -48,7 +48,7 @@ news_check run --rm --no-deps -T migrate
 news_cli init --channel sample_one security 10 --channel sample_two tech 0 \
     --channel sample_three ai 0 --channel sample_four tech 0 --channel sample_five finance 0
 news_cli init
-[ "$(check_sql 'SELECT count(*) FROM news_sources')" = 41 ]
+[ "$(check_sql 'SELECT count(*) FROM news_sources')" = 39 ]
 status=0
 if [ "$#" -eq 1 ]; then
     since=$(python3 -c 'from datetime import datetime, timedelta, timezone
@@ -59,7 +59,7 @@ print((datetime.now(timezone.utc) - timedelta(days=1)).isoformat())')
         || ' failed=' || count(last_error)
         || ' items=' || (SELECT count(*) FROM news_items)
         || ' citations=' || (SELECT count(*) FROM news_mentions) FROM news_sources"
-    [ "$(check_sql 'SELECT count(last_success_at) FROM news_sources')" = 36 ] || status=1
+    [ "$(check_sql 'SELECT count(last_success_at) FROM news_sources')" = 34 ] || status=1
 fi
 [ "$(check_sql "SELECT count(last_attempt_at) FROM news_sources WHERE kind='telegram'")" = 0 ]
 [ "$(check_sql 'SELECT (SELECT count(*) FROM editions) + (SELECT count(*) FROM print_jobs)')" = 0 ]

@@ -18,7 +18,7 @@ def run(db: Engine, out: pytest.CaptureFixture[str], *args: str) -> Any:
 
 def test_cli_seed_and_edit(db: Engine, capsys: pytest.CaptureFixture[str]) -> None:
     seed = ["init", "--channel", "@test_feed", "ai", "3"]
-    assert run(db, capsys, *seed) == {"added": 37, "total": 37}
+    assert run(db, capsys, *seed) == {"added": 35, "total": 35}
     run(db, capsys, "topic", "add", "music", "Музыка")
     run(db, capsys, "topic", "set", "music", "--disable")
     assert any(t["name"] == "Музыка" and not t["enabled"] for t in run(db, capsys, "topic", "list"))
@@ -37,7 +37,7 @@ def test_cli_seed_and_edit(db: Engine, capsys: pytest.CaptureFixture[str]) -> No
         "--disable",
     )
     run(db, capsys, "source", "add-channel", "another_feed", "tech")
-    assert run(db, capsys, *seed) == {"added": 0, "total": 39}
+    assert run(db, capsys, *seed) == {"added": 0, "total": 37}
     (item,) = run(db, capsys, "source", "list", "--key", "demo")
     assert (item["topics"], item["priority"], item["enabled"]) == (["ai", "tech"], 5, False)
 

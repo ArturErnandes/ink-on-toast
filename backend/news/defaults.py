@@ -168,17 +168,7 @@ SOURCES = (
             "tech",
         ),
     ),
-    SourceSpec("ai2", "Ai2", "https://allenai.org/rss.xml", ("ai",)),
     SourceSpec("mistral", "Mistral AI", "https://mistral.ai/rss.xml", ("ai",)),
     SourceSpec("interconnects", "Interconnects", "https://www.interconnects.ai/feed", ("ai",)),
     SourceSpec("importai", "Import AI", "https://jack-clark.net/feed/", ("ai",)),
-    SourceSpec(
-        "latentspace",
-        "Latent Space",
-        "https://www.latent.space/feed",
-        (
-            "ai",
-            "it",
-        ),
-    ),
 )
