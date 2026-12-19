@@ -8,11 +8,20 @@ unset POSTGRES_PASSWORD COMPOSE_FILE PRINT_ENABLED PRINT_QUEUE
 docker compose --env-file /dev/null -f docker-compose.yml config --quiet layout
 
 # Resolve the profiles without starting either print service or opening a socket.
-docker compose --env-file /dev/null -f docker-compose.yml --profile tools --profile printing --profile telegram \
+docker compose --env-file /dev/null -f docker-compose.yml --profile tools --profile printing --profile telegram --profile llm \
     config --format json | python3 -c '
 import json, sys
 config = json.load(sys.stdin)
 services = config["services"]
+lab = services["llm"]
+assert lab["profiles"] == ["llm"] and lab["network_mode"]=="none"
+assert lab["read_only"] and lab["cap_drop"] == ["ALL"]
+assert not any(lab.get(k) for k in ("ports", "depends_on", "devices","environment","privileged"))
+lab_mounts = {v["target"]: v for v in lab["volumes"]}
+assert set(lab_mounts) == {"/app/data/llm/models", "/app/data/llm/results"}
+assert lab_mounts["/app/data/llm/models"]["read_only"]
+assert not lab_mounts["/app/data/llm/results"].get("read_only")
+assert lab["mem_limit"] == lab["memswap_limit"]
 news = services["news"]
 assert news["profiles"] == ["tools"]
 assert news["build"]["target"] == "news"

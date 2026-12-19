@@ -124,3 +124,70 @@ This cleanup does not erase Telegram history or database backups.
 Research uses only explicitly submitted text. The bot queues it locally for future
 work. This service does not run searches, process posts with AI, read channel history,
 or start publication or printing.
+
+## Local editor trial on the Pi
+
+Run the experiment manually from the repository root as your normal user. The helper
+uses sudo for Docker only if needed. The Pi needs 64-bit Linux, Python 3.11 or later,
+curl, Docker Compose and space for the image, 3.51 GB of weights and the results.
+Keep about 6 GB free before starting. No .env, pip installation or bot configuration
+is required. This experiment never publishes or prints.
+
+```sh
+sh tests/check_llm.sh prepare
+sh tests/check_llm.sh probe
+```
+
+Preparation builds the image and downloads the three Q4_K_M GGUF files into
+`data/llm/models/`. The [catalogue](backend/local_llm/models.py) pins each source
+revision, size and SHA-256. The candidates are
+[Qwen2.5 1.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF),
+[QVikhr 3 1.7B Instruction](https://huggingface.co/Vikhrmodels/QVikhr-3-1.7B-Instruction-noreasoning-GGUF)
+and [Qwen3.5 2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF).
+Repeat `prepare` to resume an interrupted transfer. A failed digest check blocks
+loading. Inspect and move aside any damaged final file before retrying.
+Use `sh tests/check_llm.sh check` for the build and isolation check alone.
+
+The probe starts each model separately in an offline container. Its only bind mounts
+are the read-only model directory and `data/llm/results/`. It has a 2400 MiB memory
+limit and no ports or dependencies. Each model sees one group of headlines and one
+pair of invented sources. Look for `LLM PROBE OK` and the combined remaining time.
+This estimate excludes verification and restarts and can change with answer length.
+
+### Compare the three models
+
+```sh
+sh tests/check_llm.sh start
+sh tests/check_llm.sh status
+tail -f data/llm/results/progress.log
+```
+
+`start` launches a detached container named `ink-llm-trial`. Closing SSH or stopping
+`tail` does not stop it. Use `sh tests/check_llm.sh run` instead for an attached trial.
+After an interruption, rerun the same command to resume at the next unsaved request.
+One trial can run at a time. The default series uses three CPU threads, one server
+slot and 2048 tokens of total context. To try a different series on one finalist,
+use `sh tests/check_llm.sh run --model vikhr --threads 4 --context 4096`.
+Use `--name second` on both commands for a fresh series with the same settings.
+
+Each model gets 25 groups of eight headlines and 12 writing tasks, including the two
+requests from the probe. The first 40 headlines are a subset of 200 chosen from
+1,257 synthetic cards using known event keys. This tests coverage on a labelled
+fixture. Production clustering and live sources are outside the trial. The 12
+bilingual writing cases are independent of the selection results, so each writer
+gets the same evidence. Two cases call for abstention.
+
+On completion, check `data/llm/results/t3-c2048/` for the default series.
+
+- `blind.html` contains all 36 variants with the model order shuffled per story.
+  Copy it to your computer, open it locally, compare the sources, rate the texts and
+  then reveal the models. Ratings stay in the browser when local storage is available.
+- `report.md` includes measured timings, time estimates, memory, temperature where
+  available, selection coverage, invalid responses and abstentions.
+- `checkpoint.json` holds answers, model identities, metrics and progress. Keep it
+  private and unchanged for resume. It is saved after each response.
+
+`LLM RUN OK` means all responses passed structural validation. Check claims and
+Russian prose by hand before choosing a model. Invalid responses stay visible as
+failures, with exit code 2 after the run. Startup or transport failures exit with
+code 1 and can be retried. `progress.log` contains no prompts or generated copy.

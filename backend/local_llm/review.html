@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Ink on Toast · Сравнение заметок</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;color:#161724;background:#fbfaf6;margin:auto;max-width:1220px;padding:0 4vw 72px}
+header,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav{position:sticky;top:0;background:#fbfaf6;border-bottom:2px solid;padding:14px 0}
+strong{font-size:1.35rem;letter-spacing:-.055em;margin-right:auto;font-weight:900}
+strong::before{content:"";display:inline-block;background:#1e40e0;border:6px solid #ff5811;width:9px;height:11px;border-radius:48% 48% 12% 12%;margin:0 7px -2px 0}
+h1,h2,h3{line-height:1.15;letter-spacing:-.035em}
+h1{font-size:clamp(1.8rem,5vw,3.2rem);margin:36px 0 14px}
+h2{font-size:1.5rem;margin:0}
+h3{font-size:1.25rem;margin:16px 0 8px}
+section{border-top:1px solid #999da8;margin-top:34px;padding-top:24px}
+small,summary,#count{color:#1c3ac2;font:600 .84rem ui-monospace,monospace}
+summary{cursor:pointer;padding:6px 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+article{background:white;border:1px solid #d7d8e0;padding:16px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+article div{margin-bottom:20px}
+article p{font-family:Georgia,serif;font-size:1.1rem;line-height:1.45;white-space:pre-wrap}
+b{font-size:1.25rem;color:#1d40d1}
+.identity{font-size:.83rem}
+ol{padding-left:1.5rem}
+li{padding:3px 0}
+label{display:block;margin-top:auto;font-size:.85rem;color:#414654}
+select,button{border:1px solid #a9adba;font:inherit;border-radius:6px;padding:11px;cursor:pointer}
+select{display:block;width:100%;color:#141725;background:#f7f8fc;margin-top:4px}
+button{font-size:.9rem;background:#1e40d2;color:white;font-weight:600;border:0}
+#score{border-left:4px solid #ec510e;margin:18px 0;padding-left:1rem;overflow-wrap:anywhere}
+@media(max-width:850px){.grid{grid-template-columns:1fr}nav{position:static}}
+</style>
+<nav><strong>Ink on Toast</strong><span id="count" aria-live="polite"></span>
+<button type="button" id="reveal">Раскрыть модели</button></nav>
+<h1>Кому доверить заметку?</h1>
+<p>12 вымышленных сюжетов. Сверь варианты с двумя источниками. В каждом сюжете порядок моделей новый.
+За выдуманный факт, искажение числа или пропущенное ограничение ставь критическую ошибку.</p>
+<p id="save"></p><div id="score" hidden></div>
+<main>@@CASES@@</main>
+<script>
+const fields=Array.from(document.querySelectorAll("select"));
+const score=document.getElementById("score");
+const info=document.getElementById("save");
+const id="ink-@@ID@@";
+function update(){
+  const totals=new Map();
+  for(const f of fields){
+    const name=f.dataset.model;
+    if(!totals.has(name))totals.set(name,[0,0,0,0,0]);
+    totals.get(name)[f.selectedIndex]++;
+  }
+  document.getElementById("count").textContent="Оценено "+fields.filter(f=>f.value).length+" / "+fields.length;
+  score.replaceChildren();
+  if(!score.hidden)for(const [name,[blank,ready,edit,redo,fail]] of totals){
+    const row=document.createElement("p");
+    row.textContent=name+" · готово "+ready+" · правка "+edit+" · переписать "+redo+" · ошибки "+fail+" · без оценки "+blank;
+    score.append(row);
+  }
+}
+try{
+  const saved=JSON.parse(localStorage.getItem(id)||"{}");
+  for(const f of fields)if(Array.from(f.options).some(o=>o.value===saved[f.id]))f.value=saved[f.id];
+}catch{info.textContent="Оценки доступны только до закрытия вкладки."}
+for(const f of fields)f.addEventListener("change",()=>{
+  update();
+  try{
+    localStorage.setItem(id,JSON.stringify(Object.fromEntries(fields.map(x=>[x.id,x.value]))));
+    info.textContent="Оценки сохранены в этом браузере.";
+  }catch{info.textContent="Оценки доступны только до закрытия вкладки."}
+});
+document.getElementById("reveal").addEventListener("click",function(){
+  score.hidden=!score.hidden;
+  this.textContent=score.hidden?"Раскрыть модели":"Скрыть модели";
+  for(const n of document.querySelectorAll(".identity"))n.hidden=score.hidden;
+  update();
+});
+update();
+</script>
+</html>

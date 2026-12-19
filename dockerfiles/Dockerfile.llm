@@ -1,0 +1,11 @@
+# Pinned multi-arch CPU image. Its Ubuntu runtime already contains Python 3.
+FROM ghcr.io/ggml-org/llama.cpp:server-v1.2.0@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca AS llm
+WORKDIR /app
+HEALTHCHECK NONE
+ENV HOME=/tmp PYTHONPATH=/app/backend PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY backend/common/__init__.py backend/common/logger.py backend/common/
+COPY backend/local_llm/ backend/local_llm/
+USER 1000:1000
+RUN python3 -m local_llm --help >/dev/null && /app/llama-server --version
+ENTRYPOINT ["python3", "-m", "local_llm"]
+CMD ["--help"]

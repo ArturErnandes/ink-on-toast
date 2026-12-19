@@ -169,6 +169,35 @@ services:
         bind:
           create_host_path: false
 
+  # Explicit, offline experiment. Never mount the database, inbox, or a device.
+  llm:
+    profiles: [llm]
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.llm
+    network_mode: none
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2400m
+    memswap_limit: 2400m
+    pids_limit: 128
+    tmpfs: ["/tmp:size=32m,noexec,nosuid,nodev"]
+    restart: "no"
+    volumes:
+      - type: bind
+        source: ./data/llm/models
+        target: /app/data/llm/models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./data/llm/results
+        target: /app/data/llm/results
+        bind:
+          create_host_path: false
+
   checks:
     profiles: [tools]
     build:
