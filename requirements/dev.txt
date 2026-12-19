@@ -1,16 +1,12 @@
 -r migrate.txt
 -r layout.txt
 -r news.txt
+-r pytest.txt
 mypy==1.20.2
 pypdf==7.4.1
-pytest==9.2.0
 ruff==0.17.8
 types-qrcode==8.3.0.20261217
 
-iniconfig==2.3.1
 librt==0.17.0
 mypy_extensions==1.2.0
-packaging==26.4
 pathspec==1.1.1
-pluggy==1.7.0
-Pygments==2.21.0

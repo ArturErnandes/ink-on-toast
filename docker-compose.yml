@@ -116,6 +116,29 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Start explicitly on one machine. No incoming HTTP ports or host mounts.
+  bot:
+    profiles: [telegram]
+    build:
+      context: .
+      dockerfile: dockerfiles/Dockerfile.bot
+      target: bot
+    environment:
+      <<: *client-env
+      TELEGRAM_OWNER_ID: ${TELEGRAM_OWNER_ID:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CUSTOM_EMOJI: ${TELEGRAM_CUSTOM_EMOJI:-1}
+    networks: [default]
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    stop_grace_period: 40s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # The ordinary PDF check has no access to CUPS, PostgreSQL or the network.
   print:
     <<: *print

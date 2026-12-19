@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from common.news import Source, SourceTopic, Topic
 
-from . import NewsError
+from . import NewsError, transaction
 from .web import endpoint
 
 
@@ -109,17 +109,17 @@ def initialize(
         return sum(_create(session, spec) for spec in sources)
 
 
-def add_topic(db: Engine, key: str, name: str) -> None:
-    with Session(db) as session, session.begin():
+def add_topic(db: Engine | Session, key: str, name: str) -> None:
+    with transaction(db) as session:
         if session.get(Topic, _key(key)) is not None:
             raise NewsError("Topic already exists.")
         session.add(Topic(key=key, name=_name(name)))
 
 
 def edit_topic(
-    db: Engine, key: str, *, name: str | None = None, enabled: bool | None = None
+    db: Engine | Session, key: str, *, name: str | None = None, enabled: bool | None = None
 ) -> None:
-    with Session(db) as session, session.begin():
+    with transaction(db) as session:
         topic = session.get(Topic, key, with_for_update=True)
         if not topic:
             raise NewsError("Unknown topic.")
@@ -137,8 +137,8 @@ def topics(db: Engine) -> list[dict[str, object]]:
         ]
 
 
-def add_source(db: Engine, spec: SourceSpec) -> None:
-    with Session(db) as session, session.begin():
+def add_source(db: Engine | Session, spec: SourceSpec) -> None:
+    with transaction(db) as session:
         if not _create(session, spec):
             raise NewsError("Source key or URL already exists.")
 
@@ -148,7 +148,7 @@ def add_feed(db: Engine, key: str, name: str, url: str, topics: Sequence[str]) -
 
 
 def edit_source(
-    db: Engine,
+    db: Engine | Session,
     key: str,
     *,
     name: str | None = None,
@@ -157,7 +157,7 @@ def edit_source(
     topics: Sequence[str] | None = None,
     url: str | None = None,
 ) -> None:
-    with Session(db) as session, session.begin():
+    with transaction(db) as session:
         src = session.get(Source, key, with_for_update=True)
         if src is None:
             raise NewsError("Unknown source.")

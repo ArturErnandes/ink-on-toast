@@ -1,0 +1,26 @@
+FROM python:3.13-slim AS base
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/backend
+COPY requirements/common.txt requirements/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install -r requirements/common.txt && python -m pip check
+
+COPY backend/common/ backend/common/
+COPY backend/news/__init__.py backend/news/registry.py backend/news/research.py backend/news/web.py backend/news/
+COPY backend/bot/ backend/bot/
+
+FROM base AS bot-checks
+COPY requirements/pytest.txt requirements/migrate.txt requirements/
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python -m pip install -r requirements/migrate.txt -r requirements/pytest.txt && python -m pip check
+COPY alembic.ini pyproject.toml ./
+COPY backend/migrations/ backend/migrations/
+COPY tests/__init__.py tests/
+COPY tests/news_service/__init__.py tests/news_service/conftest.py tests/news_service/
+COPY tests/bot_service/ tests/bot_service/
+USER 10001:10001
+CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/bot_service"]
+
+FROM base AS bot
+USER 10001:10001
+ENTRYPOINT ["python", "-m", "bot"]

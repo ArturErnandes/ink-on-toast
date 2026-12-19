@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from common.news import ResearchRequest
 
-from . import NewsError
+from . import NewsError, transaction
 
 type Receipt = dict[str, str | int]
 
@@ -21,7 +21,7 @@ def _receipt(row: ResearchRequest) -> Receipt:
     }
 
 
-def submit(db: Engine, key: str, prompt: str, *, confirm_first: bool = False) -> Receipt:
+def submit(db: Engine | Session, key: str, prompt: str, *, confirm_first: bool = False) -> Receipt:
     """Use the immutable delivery ID, never the prompt, as an idempotency key."""
     prompt = prompt.strip()
     if (
@@ -32,7 +32,7 @@ def submit(db: Engine, key: str, prompt: str, *, confirm_first: bool = False) ->
         or "\x00" in key + prompt
     ):
         raise NewsError("Invalid request key or prompt.")
-    with Session(db) as session, session.begin():
+    with transaction(db) as session:
         session.execute(
             insert(ResearchRequest)
             .values(
@@ -48,8 +48,8 @@ def submit(db: Engine, key: str, prompt: str, *, confirm_first: bool = False) ->
         return _receipt(row)
 
 
-def _change(db: Engine, request_id: int, action: str) -> Receipt:
-    with Session(db) as session, session.begin():
+def _change(db: Engine | Session, request_id: int, action: str) -> Receipt:
+    with transaction(db) as session:
         row = session.get(ResearchRequest, request_id, with_for_update=True)
         if row is None:
             raise NewsError("Unknown research request.")
@@ -66,7 +66,7 @@ def confirm(db: Engine, request_id: int) -> Receipt:
     return _change(db, request_id, "confirm")
 
 
-def cancel(db: Engine, request_id: int) -> Receipt:
+def cancel(db: Engine | Session, request_id: int) -> Receipt:
     return _change(db, request_id, "cancel")
 
 

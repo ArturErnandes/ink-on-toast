@@ -2,12 +2,13 @@
 # Run on the Docker host with "sh tests/test_compose.sh". Never read its .env or database.
 set -eu
 cd "$(dirname "$0")/.."
+unset TELEGRAM_BOT_TOKEN TELEGRAM_OWNER_ID TELEGRAM_CUSTOM_EMOJI
 unset POSTGRES_PASSWORD COMPOSE_FILE PRINT_ENABLED PRINT_QUEUE
 
 docker compose --env-file /dev/null -f docker-compose.yml config --quiet layout
 
 # Resolve the profiles without starting either print service or opening a socket.
-docker compose --env-file /dev/null -f docker-compose.yml --profile tools --profile printing \
+docker compose --env-file /dev/null -f docker-compose.yml --profile tools --profile printing --profile telegram \
     config --format json | python3 -c '
 import json, sys
 config = json.load(sys.stdin)
@@ -21,6 +22,17 @@ assert set(news["environment"]) == {
     "POSTGRES_HOST", "POSTGRES_USER", "POSTGRES_DB", "POSTGRES_PASSWORD"
 }
 assert news["read_only"] and not news.get("volumes") and not news.get("ports")
+bot = services["bot"]
+assert bot["profiles"] == ["telegram"]
+assert bot["build"]["target"] == "bot"
+assert bot["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+assert set(bot["networks"]) == {"default"}
+assert bot["read_only"] and not bot.get("volumes") and not bot.get("ports")
+bot_vars = {"TELEGRAM_BOT_TOKEN", "TELEGRAM_OWNER_ID", "TELEGRAM_CUSTOM_EMOJI"}
+assert set(bot["environment"]) == set(news["environment"]) | bot_vars
+assert not bot["environment"]["TELEGRAM_BOT_TOKEN"] and not bot["environment"]["TELEGRAM_OWNER_ID"]
+assert all(not bot_vars.intersection(service.get("environment", {}))
+           for name, service in services.items() if name != "bot")
 archive = services["archive"]
 assert archive["build"]["target"] == "archive"
 assert archive["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
