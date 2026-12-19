@@ -127,6 +127,17 @@ main, .strip, article, .body { display: flex; flex-direction: column }
 .lead.plain > .deck { max-width: 94%; margin-bottom: 6pt }
 .lead > h1 + .body { margin-top: 1pt }
 .lead .columns, .lead > .body > .copy { max-width: 100% }
+/* Measured alongside the standard lead. Keep the same art, folio and QR sizes. */
+.roomy .lead { --gap: 14pt }
+.roomy .lead > .meta { margin-bottom: 7pt }
+.roomy .lead > h1 { margin-bottom: 8pt }
+.roomy .lead > .deck { max-width: 100%; margin-bottom: 10pt; text-wrap: balance }
+.roomy .lead > .body { flex-grow: 1; justify-content: space-between }
+.roomy .lead > .body > .copy { text-wrap: balance }
+.roomy .copy { font-size: 11pt; line-height: 1.3; text-wrap: pretty }
+.roomy .body > p + p { margin-top: 5pt }
+.roomy .data td { padding-block: 5pt; font-size: 10.5pt }
+.roomy .data th { padding-block: 6pt; font-size: 8.3pt }
 .columns { grid-template-columns: repeat(auto-fit, minmax(min(210pt, 100%), 1fr)) }
 .columns .body { gap: 0 }
 .end, .share, .figures { border-top: var(--rule); padding-top: var(--gap) }

@@ -39,6 +39,8 @@ def candidates(issue: Issue, parts: list[Part], i: int) -> Iterator[Candidate]:
         stories = "".join(article(issue, item, mode) for item in group)
         rhythms = [("", 0), (" dense", 2)]
         if role == "lead" and mode == "plain" and can_reflow(part):
+            # Give spare room to the copy if a more compact title frees up space.
+            rhythms.append((" roomy", 1))
             # Try redistributing copy and borrowing space from art before splitting.
             rhythms.extend([(" fit", 3), (" fit dense", 4)])
         for rhythm, price in rhythms:

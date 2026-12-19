@@ -2,6 +2,7 @@
 async (assets) => {
   const box = el => el.getBoundingClientRect();
   const all = (root, selector) => Array.from(root.querySelectorAll(selector));
+  const lines = el => Math.round(box(el).height / parseFloat(getComputedStyle(el).lineHeight));
   const probe = document.querySelector("main");
   await Promise.all([...document.fonts].map(face => face.load()));
   await document.fonts.ready;
@@ -52,6 +53,13 @@ async (assets) => {
       const scale = Math.min(1, field / Math.max(1, width) * 0.995);
       if (el.hasAttribute("data-fit") || scale > .86) {
         el.style.fontSize = base * scale + "px";
+      } else {
+        // Use the section and split-head sizes first. Keep very long titles
+        // readable at the smallest step, even if they need another line.
+        for (const pt of [43.2, 36.5, 32, 28]) {
+          el.style.fontSize = pt + "pt";
+          if (lines(el) <= 2) break;
+        }
       }
     }
     for (const row of all(root, ".strip.fit")) fitLead(row);
@@ -164,10 +172,9 @@ async (assets) => {
       const metrics = Array.from(probe.children, row => {
         const heights = all(row, "article").map(a => box(a).height);
         const title = row.querySelector(".lead h1");
-        const lines = title ? Math.round(box(title).height /
-          parseFloat(getComputedStyle(title).lineHeight)) : 0;
         return {height: box(row).height,
-                imbalance: Math.max(...heights) - Math.min(...heights), lines};
+                imbalance: Math.max(...heights) - Math.min(...heights),
+                lines: title ? lines(title) : 0};
       });
       probe.replaceChildren();
       return metrics;
