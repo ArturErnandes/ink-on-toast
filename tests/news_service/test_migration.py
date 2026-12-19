@@ -51,6 +51,7 @@ def test_upgrade_keeps_existing_editions_and_prints(isolated: tuple[Engine, str]
         assert conn.scalar(text(f"SELECT number FROM {schema}.editions")) == 9
         assert conn.scalar(text(f"SELECT state FROM {schema}.print_jobs")) == "held"
         assert conn.scalar(text(f"SELECT count(*) FROM {schema}.news_sources")) == 0
+        assert conn.scalar(text(f"SELECT count(*) FROM {schema}.news_topics")) == 0
     migrate("downgrade", "0002_edition_archive")
     assert set(inspect(db).get_table_names(schema=schema)) == before
     with db.connect() as conn:

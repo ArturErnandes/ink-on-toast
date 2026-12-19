@@ -1,24 +1,22 @@
 #!/bin/sh
-# Disposable Pi / Docker check. --live contacts the public sources once.
+# Disposable Pi / Docker check. Only --live with a supplied registry contacts sources.
 set -eu
-cd "$(dirname "$0")/.."
-if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != "--live" ]; }; then
-    echo "Usage: sh tests/check_news.sh [--live]" >&2
-    exit 2
+if [ "$#" -ne 0 ]; then
+    if [ "$#" -ne 2 ] || [ "$1" != "--live" ] || [ ! -f "$2" ] || [ ! -s "$2" ]; then
+        echo "Usage: sh tests/check_news.sh [--live path/to/private-registry.json]" >&2
+        exit 2
+    fi
+    # Resolve relative paths before switching directories. No file is mounted into Docker.
+    exec 3<"$2"
 fi
+cd "$(dirname "$0")/.."
 unset COMPOSE_FILE COMPOSE_PROFILES
 export POSTGRES_DB=news_check POSTGRES_USER=news_check POSTGRES_PASSWORD=temporary-only
 project="ink-news-check-$(date +%s)-$$"
 
 news_check() {
-    docker compose --env-file /dev/null -f docker-compose.yml -f - -p "$project" "$@" <<'YAML'
-services:
-  postgres:
-    volumes: !override
-      - type: tmpfs
-        target: /var/lib/postgresql/data
-    restart: "no"
-YAML
+    docker compose --env-file /dev/null -f docker-compose.yml -f tests/compose.news-check.yml \
+        -p "$project" "$@"
 }
 
 news_cli() {
@@ -45,12 +43,23 @@ trap 'news_check --profile tools down --rmi local' EXIT
 news_check --progress plain build news migrate
 news_check up -d --wait postgres
 news_check run --rm --no-deps -T migrate
-news_cli init --channel sample_one security 10 --channel sample_two tech 0 \
-    --channel sample_three ai 0 --channel sample_four tech 0 --channel sample_five finance 0
 news_cli init
-[ "$(check_sql 'SELECT count(*) FROM news_sources')" = 39 ]
+[ "$(check_sql 'SELECT (SELECT count(*) FROM news_topics) + (SELECT count(*) FROM news_sources)')" = 0 ]
 status=0
-if [ "$#" -eq 1 ]; then
+if [ "$#" -eq 0 ]; then
+    news_cli topic add sample Sample >/dev/null
+    news_cli source add-feed demo Demo https://lab.example/rss sample >/dev/null
+    news_cli source add-channel sample_channel sample >/dev/null
+    news_cli init
+    [ "$(check_sql 'SELECT count(*) FROM news_sources')" = 2 ]
+else
+    news_cli init --stdin <&3
+    exec 3<&-
+    expected=$(check_sql "SELECT count(*) FROM news_sources WHERE kind <> 'telegram'")
+    if [ "$expected" -eq 0 ]; then
+        echo "Live check requires at least one web source." >&2
+        exit 2
+    fi
     since=$(python3 -c 'from datetime import datetime, timedelta, timezone
 print((datetime.now(timezone.utc) - timedelta(days=1)).isoformat())')
     news_cli collect --since "$since" >/dev/null || status=$?
@@ -59,7 +68,7 @@ print((datetime.now(timezone.utc) - timedelta(days=1)).isoformat())')
         || ' failed=' || count(last_error)
         || ' items=' || (SELECT count(*) FROM news_items)
         || ' citations=' || (SELECT count(*) FROM news_mentions) FROM news_sources"
-    [ "$(check_sql 'SELECT count(last_success_at) FROM news_sources')" = 34 ] || status=1
+    [ "$(check_sql 'SELECT count(last_success_at) FROM news_sources')" = "$expected" ] || status=1
 fi
 [ "$(check_sql "SELECT count(last_attempt_at) FROM news_sources WHERE kind='telegram'")" = 0 ]
 [ "$(check_sql 'SELECT (SELECT count(*) FROM editions) + (SELECT count(*) FROM print_jobs)')" = 0 ]

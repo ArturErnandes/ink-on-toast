@@ -16,6 +16,7 @@ from common.logger import setup_logging
 from . import NewsError, registry, research, web
 from .collect import Report, collect
 from .items import list_items
+from .registry_input import read_registry
 
 log = logging.getLogger("news")
 
@@ -48,7 +49,10 @@ def _editable(parser: argparse.ArgumentParser) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="news", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    seed = commands.add_parser("init", help="Add missing defaults without overwriting edits")
+    seed = commands.add_parser("init", help="Add only supplied records and preserve existing edits")
+    seed.add_argument(
+        "--stdin", action="store_true", help="Read topics, sources and channels as JSON from stdin"
+    )
     seed.add_argument(
         "--channel",
         action="append",
@@ -161,14 +165,20 @@ def _requests(db: Engine, args: argparse.Namespace) -> object:
 
 def _run(db: Engine, args: argparse.Namespace) -> object:
     if args.command == "init":
+        topics: dict[str, str] = {}
+        sources: list[registry.SourceSpec] = []
+        if args.stdin:
+            if sys.stdin.isatty():
+                raise NewsError("Redirect a registry JSON file to stdin.")
+            topics, sources = read_registry(sys.stdin)
         try:
-            channels = [
+            sources.extend(
                 registry.channel(user, topic, int(priority))
                 for user, topic, priority in args.channel
-            ]
+            )
         except ValueError as exc:
             raise NewsError("Expected a numeric channel priority.") from exc
-        count = registry.initialize(db, channels)
+        count = registry.initialize(db, sources, topics=topics)
         return {"added": count, "total": len(registry.sources(db))}
     if args.command == "topic":
         if args.action == "add":

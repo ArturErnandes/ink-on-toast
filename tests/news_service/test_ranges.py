@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import Engine
 
 from news import NewsError, registry
-from news.defaults import SourceSpec
+from news.registry import SourceSpec
 from news.web import Page
 
 END = datetime(2026, 12, 18, 12, tzinfo=UTC)

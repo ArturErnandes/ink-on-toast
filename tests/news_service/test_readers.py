@@ -115,8 +115,8 @@ def test_html_lists_ignore_navigation_and_dont_invent_dates() -> None:
 
     html = b"""<article class='Box-row'><a href='/login'>Login</a>
     <h2><a href='/lab/repo'>lab / repo</a></h2><p>Fast tool</p></article>"""
-    (repo,) = decode("github", html, "https://github.com/trending?since=daily")
-    assert repo.url == "https://github.com/lab/repo"
+    (repo,) = decode("github", html, "https://code.example/trending")
+    assert repo.url == "https://code.example/lab/repo"
     assert repo.summary == "Fast tool" and repo.published_at is None
     news = b"""<article><header><a href="/news/announcements">All</a>
     <time>Dec 18, 2026</time></header><a href="/news/lab-1"><h2>New Lab</h2>

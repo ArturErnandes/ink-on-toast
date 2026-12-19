@@ -1,51 +1,35 @@
-from collections import Counter
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from common.news import Source, SourceTopic, Topic
+from common.news import Source
 
 
-def test_bootstrap_preserves_edits_and_private_choices(db: Engine) -> None:
+def test_empty_init_never_adds_or_overwrites_user_choices(db: Engine) -> None:
     from news import registry as reg
 
-    channels = [reg.channel(f"sample_{i}", "ai", 10 if not i else 0) for i in range(5)]
-    assert reg.initialize(db, channels) == 39
+    assert reg.initialize(db) == 0
+    assert reg.topics(db) == reg.sources(db) == []
+    reg.add_topic(db, "lab", "Research")
+    reg.add_feed(db, "reports", "Reports", "https://lab.example/news", ["lab"])
+    reg.edit_source(db, "reports", name="My lab", enabled=False, priority=9)
+    reg.edit_topic(db, "lab", name="Исследования", enabled=False)
+    with Session(db) as session, session.begin():
+        source = session.get(Source, "reports")
+        assert source is not None
+        source.last_success_at = datetime(2026, 2, 3, tzinfo=UTC)
+        source.etag = '"saved"'
+    before = reg.sources(db)
+    assert reg.initialize(db) == 0
+    original = reg.SourceSpec("reports", "Reports", "https://lab.example/news", ("lab",))
+    assert reg.initialize(db, [original], topics={"lab": "Research"}) == 0
+    assert reg.sources(db) == before
+    assert reg.topics(db) == [{"key": "lab", "name": "Исследования", "enabled": False}]
     with Session(db) as session:
-        sources = list(session.scalars(select(Source)))
-        keys = {s.key for s in sources}
-        assert keys.isdisjoint({"ai2", "latentspace"})
-        assert "finextra" in keys
-        assert len({s.url for s in sources}) == 39
-        assert Counter(s.kind for s in sources) == {
-            "feed": 27,
-            "telegram": 5,
-            "github": 1,
-            "hf-daily": 1,
-            "hf-trending": 1,
-            "hf-models": 1,
-            "hn": 1,
-            "anthropic": 1,
-            "meta": 1,
-        }
-        assert keys == set(session.scalars(select(SourceTopic.source_key)))
-        assert sum(s.url == "https://huggingface.co/blog/feed.xml" for s in sources) == 1
-        assert max(sources, key=lambda s: s.priority).name == "@sample_0"
-    reg.edit_source(db, "openai", name="My lab", enabled=False, priority=9, topics=["tech"])
-    reg.edit_topic(db, "ai", name="Машинное обучение", enabled=False)
-    assert reg.initialize(db, channels) == 0
-    item = reg.sources(db, "openai")[0]
-    assert (item["name"], item["enabled"], item["priority"], item["topics"]) == (
-        "My lab",
-        False,
-        9,
-        ["tech"],
-    )
-    with Session(db) as session:
-        ai = session.get(Topic, "ai")
-        assert ai is not None and not ai.enabled and ai.name == "Машинное обучение"
+        source = session.get(Source, "reports")
+        assert source is not None and source.etag == '"saved"'
 
 
 def test_feed_configuration_is_atomic_and_invalidates_http_cache(db: Engine) -> None:

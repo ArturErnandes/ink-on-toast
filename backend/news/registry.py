@@ -1,7 +1,8 @@
-"""Manage the persistent registry without reapplying defaults to the user's edits."""
+"""Manage the user's topics and sources in PostgreSQL."""
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import Engine, delete, select
@@ -11,8 +12,17 @@ from sqlalchemy.orm import Session
 from common.news import Source, SourceTopic, Topic
 
 from . import NewsError
-from .defaults import SOURCES, TOPICS, SourceSpec
 from .web import endpoint
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    key: str
+    name: str
+    url: str
+    topics: tuple[str, ...]
+    kind: str = "feed"
+    priority: int = 0
 
 
 def _key(key: str) -> str:
@@ -28,7 +38,7 @@ def _name(name: str) -> str:
 
 
 def _priority(n: int) -> int:
-    if not 0 <= n <= 100:
+    if isinstance(n, bool) or not 0 <= n <= 100:
         raise NewsError("Priority must be between 0 and 100.")
     return n
 
@@ -55,7 +65,7 @@ def channel(username: str, topic: str, priority: int = 0) -> SourceSpec:
 
 
 def _tags(session: Session, key: str, topics: Sequence[str]) -> None:
-    requested = set(topics)
+    requested = {_key(topic) for topic in topics}
     if not requested or requested != set(
         session.scalars(select(Topic.key).where(Topic.key.in_(requested)))
     ):
@@ -65,6 +75,8 @@ def _tags(session: Session, key: str, topics: Sequence[str]) -> None:
 
 
 def _create(session: Session, spec: SourceSpec) -> bool:
+    if spec.kind != "telegram":
+        _feed_url(spec.url)
     stmt = (
         insert(Source)
         .values(
@@ -83,14 +95,18 @@ def _create(session: Session, spec: SourceSpec) -> bool:
     return True
 
 
-def initialize(db: Engine, channels: Iterable[SourceSpec] = ()) -> int:
+def initialize(
+    db: Engine, sources: Iterable[SourceSpec] = (), *, topics: Mapping[str, str] | None = None
+) -> int:
+    """Add only explicitly supplied records, preserving edits and collection history."""
     with Session(db) as session, session.begin():
-        session.execute(
-            insert(Topic)
-            .values([{"key": key, "name": name} for key, name in TOPICS.items()])
-            .on_conflict_do_nothing()
-        )
-        return sum(_create(session, spec) for spec in (*SOURCES, *channels))
+        if topics:
+            session.execute(
+                insert(Topic)
+                .values([{"key": _key(k), "name": _name(v)} for k, v in topics.items()])
+                .on_conflict_do_nothing()
+            )
+        return sum(_create(session, spec) for spec in sources)
 
 
 def add_topic(db: Engine, key: str, name: str) -> None:
@@ -128,7 +144,7 @@ def add_source(db: Engine, spec: SourceSpec) -> None:
 
 
 def add_feed(db: Engine, key: str, name: str, url: str, topics: Sequence[str]) -> None:
-    add_source(db, SourceSpec(key, name, _feed_url(url), tuple(topics)))
+    add_source(db, SourceSpec(key, name, url, tuple(topics)))
 
 
 def edit_source(
