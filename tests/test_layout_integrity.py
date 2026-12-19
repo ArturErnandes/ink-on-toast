@@ -19,6 +19,27 @@ ALBUM = Path("examples/004")
 EXTENDED = ALBUM / "issue-extended.json"
 
 
+def test_full_width_lead_fits_a_long_title_without_losing_copy(tmp_path: Path) -> None:
+    path = Path("examples/005/issue.json")
+    issue = load_issue(path)
+    story = issue.stories["puzzle"]
+    # Open with the first paragraph so the illustration stays below the title.
+    story.blocks = [story.blocks[2], *story.blocks[:2], *story.blocks[3:8], story.blocks[-1]]
+    short = next(candidates(issue, reading_order(issue), 0)).html
+    story.headline = "Восстановление документов Эпштейна с помощью Astra"
+    long = next(candidates(issue, reading_order(issue), 0)).html
+    with chromium(issue, path.parent) as press:
+        assert [m["lines"] for m in press.measure([short, long])] == [1, 2]
+        pdf, plan = press.print_pages(compose(issue, press))
+        title = press.page.locator(".lead.plain > h1")
+        height = title.evaluate("el => el.getBoundingClientRect().height")
+        assert height <= press.height / 8
+    assert [page["stories"] for page in plan] == [["puzzle"], ["suit", "voices", "review"]]
+    pages, errors = verify(issue, pdf, plan, tmp_path)
+    assert not errors
+    assert [page["qr_verified"] for page in pages] == [1, 3]
+
+
 def test_missing_occurrence_of_each_block_type_is_detected() -> None:
     path = Path("examples/002/issue.json")
     doc = json.loads(path.read_bytes())
