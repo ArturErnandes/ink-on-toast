@@ -79,6 +79,10 @@ def test_request_is_bounded_uses_local_chat_and_does_not_echo_errors(
     with pytest.raises(RuntimeError, match="400") as exc:
         engine.generate(workload()[0])
     assert "hidden-user-content" not in str(exc.value)
+    Server.status = 503
+    with pytest.raises(RuntimeError, match="503") as exc:
+        engine.generate(workload()[0])
+    assert "--context" not in str(exc.value)
 
 
 def test_telemetry_records_extremes_and_missing_counters_do_not_mean_zero(tmp_path: Any) -> None:

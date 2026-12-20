@@ -30,14 +30,24 @@ label{display:block;margin-top:auto;font-size:.85rem;color:#414654}
 select,button{border:1px solid #a9adba;font:inherit;border-radius:6px;padding:11px;cursor:pointer}
 select{display:block;width:100%;color:#141725;background:#f7f8fc;margin-top:4px}
 button{font-size:.9rem;background:#1e40d2;color:white;font-weight:600;border:0}
+button:disabled{cursor:default;background:#d9dfec;color:#515b75}
+#next{background:white;color:#1937b5;box-shadow:inset 0 0 0 1px #afbbe9}
+[hidden]{display:none!important}
+section{scroll-margin-top:92px}
+h2 small{white-space:nowrap}
 #score{border-left:4px solid #ec510e;margin:18px 0;padding-left:1rem;overflow-wrap:anywhere}
 @media(max-width:850px){.grid{grid-template-columns:1fr}nav{position:static}}
 </style>
 <nav><strong>Ink on Toast</strong><span id="count" aria-live="polite"></span>
+<button type="button" id="next" hidden>К новым сюжетам</button>
 <button type="button" id="reveal">Раскрыть модели</button></nav>
 <h1>Кому доверить заметку?</h1>
-<p>12 вымышленных сюжетов. Сверь варианты с двумя источниками. В каждом сюжете порядок моделей новый.
-За выдуманный факт, искажение числа или пропущенное ограничение ставь критическую ошибку.</p>
+<p>@@COUNT@@ вымышленных сюжетов. В каждом порядок моделей новый.
+Сверь имена, даты, единицы и ограничения. Проверь, что указанные источники подтверждают
+каждое утверждение. За выдуманный факт или искажение смысла ставь критическую ошибку.</p>
+<p id="guide" hidden>Сначала оцени 12 знакомых сюжетов, затем перейди к шести новым.
+Подсказки под источниками помогают найти возможные ошибки. Имена откроются по кнопке
+после перехода ко второй части.</p>
 <p id="save"></p><div id="score" hidden></div>
 <main>@@CASES@@</main>
 <script>
@@ -45,14 +55,29 @@ const fields=Array.from(document.querySelectorAll("select"));
 const score=document.getElementById("score");
 const info=document.getElementById("save");
 const id="ink-@@ID@@";
+const next=document.getElementById("next"),reveal=document.getElementById("reveal");
+const split=!!document.querySelector("[data-new]");
+let second=false;
+if(split){
+  next.hidden=false;reveal.disabled=true;document.getElementById("guide").hidden=false;
+  next.onclick=()=>{
+    second=!second;
+    for(const s of document.querySelectorAll("section"))s.hidden=s.hasAttribute("data-new")!==second;
+    next.textContent=second?"К первым 12 сюжетам":"К новым сюжетам";
+    reveal.disabled=false;
+    window.scrollTo(0,0);update();
+  };
+}
 function update(){
   const totals=new Map();
-  for(const f of fields){
+  const visible=fields.filter(f=>!f.closest("section").hidden);
+  for(const f of visible){
     const name=f.dataset.model;
     if(!totals.has(name))totals.set(name,[0,0,0,0,0]);
     totals.get(name)[f.selectedIndex]++;
   }
-  document.getElementById("count").textContent="Оценено "+fields.filter(f=>f.value).length+" / "+fields.length;
+  const prefix=split?(second?"Новые сюжеты":"Основная серия"):"Оценено";
+  document.getElementById("count").textContent=prefix+" · "+visible.filter(f=>f.value).length+" / "+visible.length;
   score.replaceChildren();
   if(!score.hidden)for(const [name,[blank,ready,edit,redo,fail]] of totals){
     const row=document.createElement("p");

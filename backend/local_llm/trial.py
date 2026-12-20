@@ -13,15 +13,22 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from . import engine
+from . import engine, writing
 from .engine import Answer
+from .guard import MemoryGuard
 from .metrics import Measurements
-from .models import MODELS, verify
+from .models import catalogue, verify
 from .report import TASKS, Answers, remaining, summary, total_remaining
 from .review import review
 
 log = logging.getLogger("llm")
 VERSION = "v1.2.0 (7b923e60a)"
+# Opt-in monitoring and updated diagnostics leave classic generation unchanged.
+# Only this reviewed pair of workloads can share the original checkpoints.
+CLASSIC_ORIGINAL = "02465cfa09bb35b6698fe3c34d730f975e95a594b080a8e2b85bc17a60dc1f48"
+CLASSIC_COMPATIBILITY = {
+    "bf9103fb8f59940e2b961565e573167bfc0679de8d08d40f1062194a5594af0f": CLASSIC_ORIGINAL
+}
 
 
 @contextmanager
@@ -52,38 +59,53 @@ class Checkpoint:
     order: dict[str, list[str]]
 
     @classmethod
-    def open(cls, folder: Path, threads: int, context: int) -> "Checkpoint":
+    def open(cls, folder: Path, threads: int, context: int, suite: str = "classic") -> "Checkpoint":
+        models = catalogue(suite)
+        tasks = writing.TASKS if suite == "writing" else TASKS
         fingerprint = hashlib.sha256()
-        for name in ("cases.py", "engine.py"):
+        inputs = ["cases.py", "engine.py"]
+        if suite == "writing":
+            inputs.extend(["writing.py", "guard.py"])
+        for name in inputs:
             fingerprint.update(Path(__file__).with_name(name).read_bytes())
-        config = {
+        config: dict[str, Any] = {
             "version": VERSION,
             "threads": threads,
             "context": context,
-            "models": {m.key: asdict(m) for m in MODELS},
+            "models": {m.key: asdict(m) for m in models},
             "workload": fingerprint.hexdigest(),
         }
-        keys = [m.key for m in MODELS]
+        if suite == "writing":
+            config.update(suite=suite, ubatch=128)
+        else:
+            digest = fingerprint.hexdigest()
+            config["workload"] = CLASSIC_COMPATIBILITY.get(digest, digest)
+        keys = [m.key for m in models]
         path = folder / "checkpoint.json"
         if not path.exists():
+            if (folder / "blind.html").exists() or (folder / "report.md").exists():
+                raise ValueError("Missing checkpoint for an existing report. Use another --name.")
             rng = secrets.SystemRandom()
             return cls(
                 config,
                 {key: {} for key in keys},
                 {key: Measurements() for key in keys},
                 {key: [] for key in keys},
-                {t.key: rng.sample(keys, len(keys)) for t in TASKS if t.story},
+                {t.key: rng.sample(keys, len(keys)) for t in tasks if t.story},
             )
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            if data["config"] != config:
+            if data["config"] != config or set(data["answers"]) != set(keys):
                 raise ValueError
             answers = {
                 key: {name: Answer(**answer) for name, answer in data["answers"][key].items()}
                 for key in keys
             }
             stats = {key: Measurements(**data["measurements"][key]) for key in keys}
-            for task in TASKS:
+            known = {task.key for task in tasks}
+            if any(set(batch) - known for batch in answers.values()):
+                raise ValueError
+            for task in tasks:
                 if task.story and sorted(data["order"][task.key]) != sorted(keys):
                     raise ValueError
                 for key in keys:
@@ -103,6 +125,8 @@ class Checkpoint:
         )
 
     def reports(self, folder: Path) -> None:
+        suite = self.config.get("suite", "classic")
+        tasks = writing.TASKS if suite == "writing" else TASKS
         _save(
             folder / "report.md",
             summary(
@@ -112,10 +136,11 @@ class Checkpoint:
                 self.config["threads"],
                 self.config["context"],
                 VERSION,
+                suite=suite,
             ),
         )
-        if all(len(batch) == len(TASKS) for batch in self.answers.values()):
-            _save(folder / "blind.html", review(self.answers, self.order))
+        if all(len(batch) == len(tasks) for batch in self.answers.values()):
+            _save(folder / "blind.html", review(self.answers, self.order, suite=suite))
 
 
 def run(
@@ -126,12 +151,21 @@ def run(
     threads: int = 3,
     context: int = 2048,
     only: str | None = None,
+    suite: str = "classic",
 ) -> int:
+    models = catalogue(suite)
+    if only is not None and only not in {m.key for m in models}:
+        raise ValueError("Model is outside the selected suite.")
+    if suite == "writing" and (threads, context) != (3, 2048):
+        raise ValueError("Writing requires 3 threads and a 2048-token context.")
     folder.mkdir(parents=True, exist_ok=True)
-    state = Checkpoint.open(folder, threads, context)
-    tasks = TASKS[:2] if stage == "probe" else TASKS
+    state = Checkpoint.open(folder, threads, context, suite)
+    if suite == "writing":
+        tasks = writing.PROBE if stage == "probe" else writing.TASKS
+    else:
+        tasks = TASKS[:2] if stage == "probe" else TASKS
     failures = 0
-    for index, model in enumerate(MODELS, 1):
+    for index, model in enumerate(models, 1):
         key = model.key
         if only and key != only:
             continue
@@ -141,13 +175,14 @@ def run(
         log.info(
             "[%d/%d] %s · %d/%d saved · %d left",
             index,
-            len(MODELS),
+            len(models),
             key,
             len(tasks) - len(todo),
             len(tasks),
             len(todo),
         )
         if todo:
+            guard = MemoryGuard(folder, key) if suite == "writing" else None
             stats.begin_pass()
             with stats.watch(f"{key} · verifying GGUF"):
                 path = verify(weights, model)
@@ -155,7 +190,7 @@ def run(
             start = time.monotonic()
             with ExitStack() as active:
                 with stats.watch(f"{key} · loading model"):
-                    pid = active.enter_context(engine.server(path, threads, context))
+                    pid = active.enter_context(engine.server(path, threads, context, guard=guard))
                 seconds = time.monotonic() - start
                 state.starts[key].append(round(seconds, 3))
                 log.info("%s · ready in %.1fs", key, seconds)
@@ -164,9 +199,11 @@ def run(
                     log.info("%s · started", phase)
                     with stats.watch(phase, pid):
                         answer = engine.generate(task)
+                    if guard and guard.peak_mib:
+                        stats.peak_rss_mib = max(stats.peak_rss_mib or 0, guard.peak_mib)
                     saved[task.key] = answer
                     state.save(folder)
-                    if i % 5 == 0 and (eta := remaining(saved)) is not None:
+                    if (i % 5 == 0 or i == 2) and (eta := remaining(saved, suite)) is not None:
                         log.info("%s · %.1f min remaining on this model", key, eta / 60)
                     level = logging.WARNING if answer.error else logging.INFO
                     log.log(
@@ -182,10 +219,10 @@ def run(
             log.info("%s · model unloaded", key)
         failures += sum(saved[t.key].error is not None for t in tasks)
         state.reports(folder)
-        eta = remaining(saved)
+        eta = remaining(saved, suite)
         if eta is not None:
             log.info("%s · full trial ETA %.1f min remaining", key, eta / 60)
-    total = total_remaining(state.answers)
+    total = total_remaining(state.answers, suite)
     if total and not only:
         log.info("Full trial ETA · about %.0f min remaining for all three models", total / 60)
     return failures

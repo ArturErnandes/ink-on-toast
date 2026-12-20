@@ -23,7 +23,9 @@ case "$mode" in
     prepare|check|probe|run|start) ;;
     *)
         echo 'Usage: sh tests/check_llm.sh prepare|check|probe|run|start|status'
-        echo 'Trial options: --model qwen25|vikhr|qwen35 --threads 3|4 --context 2048|4096 --name ID'
+        echo 'Use --suite writing on prepare and run for the second comparison.'
+        echo 'Classic models: qwen25|vikhr|qwen35. Writing: qwen35|ruadapt4|qwen35_4b.'
+        echo 'Trial options: --model KEY --threads 3|4 --context 2048|4096 --name ID'
         [ "$mode" = help ] && exit 0
         exit 1 ;;
 esac
@@ -59,7 +61,9 @@ case "$mode" in
         offline --entrypoint python3 llm -c '
 import os, pathlib, subprocess
 from local_llm.report import TASKS
+from local_llm.writing import TASKS as writing
 assert os.getuid() != 0 and len(TASKS) == 37
+assert len(writing) == 18 and all(t.story and not t.cards for t in writing)
 active = {p.parent.name for p in pathlib.Path("/sys/class/net").glob("*/flags")
           if int(p.read_text(), 16) & 1}
 assert active == {"lo"}, "Unexpected active network interface"
@@ -69,7 +73,7 @@ assert not os.access("data/llm/models",os.W_OK) and os.access("data/llm/results"
 subprocess.run(["/app/llama-server","--version"],check=True)
 print("LLM CHECK OK")'
         if [ "$mode" = prepare ]; then
-            PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/backend" python3 -m local_llm.models
+            PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/backend" python3 -m local_llm.models "$@"
             echo 'LLM PREPARED'
         fi ;;
     probe|run)

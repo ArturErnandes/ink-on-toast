@@ -5,13 +5,14 @@ import math
 import subprocess
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from typing import Any
 
 from .cases import Task
+from .guard import MemoryGuard
 
 HOST = "127.0.0.1"
 PORT = 8080
@@ -88,7 +89,7 @@ def generate(task: Task) -> Answer:
         if response.status != 200:
             raise RuntimeError(
                 f"llama.cpp HTTP {response.status} on {task.key}. "
-                "For context overflow try --context 4096 in a separate run."
+                "No answer saved for this task. Retry with the same settings."
             )
         data = json.loads(response.read(256 * 1024))
     except (HTTPException, OSError, ValueError) as exc:
@@ -110,7 +111,9 @@ def _ready() -> bool:
 
 
 @contextmanager
-def server(weights: Path, threads: int, context: int) -> Iterator[int]:
+def server(
+    weights: Path, threads: int, context: int, *, guard: MemoryGuard | None = None
+) -> Iterator[int]:
     command = [
         BINARY,
         "-m",
@@ -138,19 +141,25 @@ def server(weights: Path, threads: int, context: int) -> Iterator[int]:
         "--perf",
         "--log-disable",
     ]
+    if guard is not None:
+        guard.preflight()
+        command.extend(["--ubatch-size", "128"])
     with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
         try:
-            deadline = time.monotonic() + 240
-            while not _ready():
-                if proc.poll() is not None:
-                    raise RuntimeError(
-                        f"llama-server exited during startup ({proc.returncode}). "
-                        "Check CPU compatibility and available RAM."
-                    )
-                if time.monotonic() >= deadline:
-                    raise RuntimeError("llama-server startup timed out after 240 seconds.")
-                time.sleep(0.4)
-            yield proc.pid
+            with guard.watch(proc) if guard is not None else nullcontext():
+                deadline = time.monotonic() + 240
+                while not _ready():
+                    if proc.poll() is not None:
+                        raise RuntimeError(
+                            f"llama-server exited during startup ({proc.returncode}). "
+                            "Check CPU compatibility and available RAM."
+                        )
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("llama-server startup timed out after 240 seconds.")
+                    time.sleep(0.4)
+                if guard is not None:
+                    guard.ready = True
+                yield proc.pid
         finally:
             if proc.poll() is None:
                 proc.terminate()

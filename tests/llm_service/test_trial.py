@@ -22,7 +22,11 @@ def fake_pi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
         return directory / model.filename
 
     @contextmanager
-    def server(weights: Path, threads: int, context: int) -> Iterator[int]:
+    def server(
+        weights: Path, threads: int, context: int, *, guard: object | None = None
+    ) -> Iterator[int]:
+        if weights.name.endswith("Q3_K_S.gguf"):
+            assert guard is not None
         yield 123
 
     def generate(task: Task) -> Answer:
@@ -43,6 +47,75 @@ def fake_pi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     monkeypatch.setattr(engine, "server", server)
     monkeypatch.setattr(engine, "generate", generate)
     return calls
+
+
+def test_writing_probe_and_run_produce_54_answers_and_preserve_classic_series(
+    tmp_path: Path, fake_pi: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    from local_llm.trial import run
+
+    caplog.set_level(logging.INFO)
+    old = tmp_path / "room-23"
+    new = tmp_path / "writing"
+    run("probe", tmp_path, old)
+    original = (old / "checkpoint.json").read_bytes()
+    fake_pi.clear()
+    with pytest.raises(ValueError, match="incompatible"):
+        run("run", tmp_path, old, suite="writing")
+    assert (old / "checkpoint.json").read_bytes() == original
+    assert run("probe", tmp_path, new, suite="writing") == 0
+    assert fake_pi == ["story-01", "story-04"] * 3
+    assert not (new / "blind.html").exists()
+    assert run("run", tmp_path, new, suite="writing") == 0
+    assert len(fake_pi) == 54 and all(key.startswith("story-") for key in fake_pi)
+    checkpoint = json.loads((new / "checkpoint.json").read_text())
+    assert list(checkpoint["answers"]) == ["qwen35", "ruadapt4", "qwen35_4b"]
+    assert all(len(batch) == 18 for batch in checkpoint["answers"].values())
+    assert "Закрытый текст" not in caplog.text
+    assert "18/18" in caplog.text and "ETA" in caplog.text
+    report = (new / "report.md").read_text()
+    assert "## Отбор" not in report and "200 карточек" not in report
+    assert "Q3_K_S" in report and "Q4_K_M" in report and "18/18" in report
+    assert "2/2" in report and "vikhr" not in report and "Закрытый текст" not in report
+    html = (new / "blind.html").read_text()
+    assert html.count("<article>") == 54 and "<img src=x>" not in html
+    assert "Ruadapt" in html and "Qwen3.5-4B" in html and "Qwen3.5-2B" in html
+    run("run", tmp_path, new, suite="writing")
+    assert len(fake_pi) == 54 and (new / "blind.html").read_text() == html
+    with pytest.raises(ValueError, match="incompatible"):
+        run("run", tmp_path, new)
+
+
+def test_writing_review_separates_unseen_pairs_and_hides_authors_until_reveal(
+    tmp_path: Path, fake_pi: list[str]
+) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from local_llm.trial import run
+
+    run("run", tmp_path, tmp_path, suite="writing")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 375, "height": 780})
+            page.goto((tmp_path / "blind.html").as_uri())
+            assert page.locator("section:visible").count() == 12
+            assert page.locator("select:visible").count() == 36
+            assert not page.locator(".identity:visible").count()
+            assert page.locator("#reveal").is_disabled()
+            page.locator("select").first.select_option("edit")
+            page.reload()
+            assert page.locator("select").first.input_value() == "edit"
+            page.locator("#next").click()
+            assert page.locator("section:visible").count() == 6
+            assert page.locator("select:visible").count() == 18
+            assert not page.locator(".identity:visible").count()
+            page.locator("#reveal").click()
+            assert page.locator(".identity:visible").count() == 18
+            assert "Ruadapt" in page.locator("#score").inner_text()
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            browser.close()
 
 
 def test_probe_is_reused_and_blind_copy_escapes_model_markup(
@@ -98,6 +171,49 @@ def test_stop_retry_and_incompatible_resume_are_distinct(
     with pytest.raises(ValueError, match="incompatible"):
         trial.run("run", tmp_path, folder, threads=4)
     assert before == (folder / "checkpoint.json").read_bytes()
+
+
+def test_classic_probe_from_before_the_watchdog_resumes_only_with_matching_settings(
+    tmp_path: Path, fake_pi: list[str]
+) -> None:
+    from local_llm.trial import run
+
+    run("probe", tmp_path, tmp_path)
+    path = tmp_path / "checkpoint.json"
+    saved = json.loads(path.read_text())
+    # The first real Pi run used the unguarded server in 43af6db.
+    saved["config"]["workload"] = "02465cfa09bb35b6698fe3c34d730f975e95a594b080a8e2b85bc17a60dc1f48"
+    path.write_text(json.dumps(saved))
+    assert run("probe", tmp_path, tmp_path) == 0
+    assert len(fake_pi) == 6
+    saved["config"]["workload"] = "b" * 64
+    path.write_text(json.dumps(saved))
+    with pytest.raises(ValueError, match="incompatible"):
+        run("probe", tmp_path, tmp_path)
+
+
+def test_failed_guard_cannot_skip_the_interrupted_story_or_erase_work(
+    tmp_path: Path, fake_pi: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from local_llm import engine, trial
+    from local_llm.cases import Task
+    from local_llm.engine import Answer
+
+    generate = engine.generate
+
+    def interrupted(task: Task) -> Answer:
+        if len(fake_pi) == 20:
+            raise RuntimeError("memory guard")
+        return generate(task)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(engine, "generate", interrupted)
+        with pytest.raises(RuntimeError, match="memory guard"):
+            trial.run("run", tmp_path, tmp_path, suite="writing")
+    assert not (tmp_path / "blind.html").exists()
+    assert trial.run("run", tmp_path, tmp_path, suite="writing") == 0
+    assert len(fake_pi) == 54
+    assert fake_pi[20] == "story-03"
 
 
 def test_failed_answer_is_visible_without_counting_it_as_an_editorial_skip(

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from common.logger import setup_logging
 
-from .models import MODELS
+from .models import SUITES, catalogue
 from .trial import VERSION, exclusive, run
 
 log = logging.getLogger("llm")
@@ -33,11 +33,18 @@ def main(
     parser.add_argument("stage", choices=["probe", "run"])
     parser.add_argument("--threads", type=int, choices=[3, 4], default=3)
     parser.add_argument("--context", type=int, choices=[2048, 4096], default=2048)
-    parser.add_argument("--model", choices=[m.key for m in MODELS])
+    parser.add_argument("--suite", choices=SUITES, default="classic")
+    parser.add_argument("--model", help="Limit the run to one model in the selected suite")
     parser.add_argument("--name", type=_name, help="Separate series of measurements")
     args = parser.parse_args(argv)
+    keys = [m.key for m in catalogue(args.suite)]
+    if args.model is not None and args.model not in keys:
+        parser.error(f"Choose a model in {args.suite}: {', '.join(keys)}")
+    if args.suite == "writing" and (args.threads, args.context) != (3, 2048):
+        parser.error("The writing trial uses 3 threads and a 2048-token context.")
     setup_logging(stderr_only=True)
-    name = args.name or f"t{args.threads}-c{args.context}"
+    prefix = "writing-" if args.suite == "writing" else ""
+    name = args.name or f"{prefix}t{args.threads}-c{args.context}"
     start = time.monotonic()
     handler = None
     root = logging.getLogger()
@@ -48,13 +55,14 @@ def main(
             handler.setFormatter(root.handlers[0].formatter)
             root.addHandler(handler)
             log.info(
-                "%s · %s · llama.cpp %s · %d threads · context %d · %s",
+                "%s · %s · llama.cpp %s · %d threads · context %d · %s · %s",
                 args.stage,
                 name,
                 VERSION,
                 args.threads,
                 args.context,
                 args.model or "all models",
+                args.suite,
             )
             failures = run(
                 args.stage,
@@ -63,6 +71,7 @@ def main(
                 threads=args.threads,
                 context=args.context,
                 only=args.model,
+                suite=args.suite,
             )
             log.info("Report · data/llm/results/%s/report.md", name)
             if failures:

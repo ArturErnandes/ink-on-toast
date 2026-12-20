@@ -1,5 +1,6 @@
 """Immutable GGUF catalogue. Only the explicit host preparation step downloads files."""
 
+import argparse
 import hashlib
 import logging
 import shutil
@@ -55,10 +56,39 @@ MODELS = (
     ),
 )
 
+SUITES = ("classic", "writing")
+WRITERS = (
+    MODELS[2],  # Identical control file, including revision and digest.
+    Model(
+        "ruadapt4",
+        "RefalMachine/RuadaptQwen3-4B-Instruct-GGUF",
+        "0cf4a934b379b3d070116164aaa6e5db1c7d4198",
+        "Q3_K_S.gguf",
+        1876224128,
+        "098584c9fd796bd6c6c2d6d97206a7548284a8908c547dd3826d8d07611a1cc7",
+    ),
+    Model(
+        "qwen35_4b",
+        "unsloth/Qwen3.5-4B-GGUF",
+        "e87f176479d0855a907a41277aca2f8ee7a09523",
+        "Qwen3.5-4B-Q3_K_S.gguf",
+        2105791648,
+        "7e2dd96b6141226b62fa88c775db06e0e9ff0aa84130805d7091a768868a3353",
+    ),
+)
+
+
+def catalogue(suite: str) -> tuple[Model, ...]:
+    if suite == "writing":
+        return WRITERS
+    if suite == "classic":
+        return MODELS
+    raise ValueError(f"Unknown suite: {suite}")
+
 
 def _check(path: Path, model: Model) -> None:
     if path.is_symlink() or not path.is_file() or path.stat().st_size != model.size:
-        raise ValueError(f"{model.key}: missing or incomplete GGUF. Run prepare.")
+        raise ValueError(f"{model.key}: missing or incomplete GGUF {path.name}. Run prepare.")
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != model.digest:
             raise ValueError(f"{model.key}: SHA-256 mismatch for {path.name}.")
@@ -151,18 +181,19 @@ def bytes_needed(directory: Path, model: Model) -> int:
     return model.size
 
 
-def prepare(directory: Path) -> None:
+def prepare(directory: Path, suite: str = "classic") -> None:
+    selected = catalogue(suite)
     directory.mkdir(parents=True, exist_ok=True)
-    needed = sum(bytes_needed(directory, m) for m in MODELS)
+    needed = sum(bytes_needed(directory, m) for m in selected)
     free = shutil.disk_usage(directory).free
     log.info("Free %.1f GiB · weights up to %.1f GiB", free / 2**30, needed / 2**30)
     if free < needed + 512 * 2**20:
         raise ValueError("Not enough disk space for weights and 512 MiB of headroom.")
-    for index, model in enumerate(MODELS, 1):
+    for index, model in enumerate(selected, 1):
         log.info(
             "[%d/%d] %s · %.1f MiB · download or verify",
             index,
-            len(MODELS),
+            len(selected),
             model.key,
             model.size / 2**20,
         )
@@ -171,9 +202,12 @@ def prepare(directory: Path) -> None:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=SUITES, default="classic")
+    args = parser.parse_args()
     setup_logging(stderr_only=True)
     try:
-        prepare(Path("data/llm/models"))
+        prepare(Path("data/llm/models"), args.suite)
     except (ValueError, OSError) as exc:
         log.error("%s", exc)
         sys.exit(1)

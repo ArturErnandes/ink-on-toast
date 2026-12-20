@@ -149,8 +149,9 @@ loading. Inspect and move aside any damaged final file before retrying.
 Use `sh tests/check_llm.sh check` for the build and isolation check alone.
 
 The probe starts each model separately in an offline container. Its only bind mounts
-are the read-only model directory and `data/llm/results/`. It has a 2400 MiB memory
-limit and no ports or dependencies. Each model sees one group of headlines and one
+are the read-only model directory and `data/llm/results/`. Compose requests a
+2400 MiB limit. A kernel without memory cgroups can ignore it. The service has
+no ports or dependencies. Each model sees one group of headlines and one
 pair of invented sources. Look for `LLM PROBE OK` and the combined remaining time.
 This estimate excludes verification and restarts and can change with answer length.
 
@@ -191,3 +192,46 @@ On completion, check `data/llm/results/t3-c2048/` for the default series.
 Russian prose by hand before choosing a model. Invalid responses stay visible as
 failures, with exit code 2 after the run. Startup or transport failures exit with
 code 1 and can be retried. `progress.log` contains no prompts or generated copy.
+
+### Stage two · compare Russian writing
+
+Run these commands on the Pi for a standalone comparison. If a viewer launches the
+trial for you, run only the preparation command here.
+
+```sh
+sh tests/check_llm.sh prepare --suite writing
+sh tests/check_llm.sh start --suite writing --name writing-01
+sh tests/check_llm.sh status
+```
+
+Preparation verifies and reuses the same Qwen3.5 2B Q4_K_M file as the first trial.
+It adds [RuadaptQwen3 4B Instruct](https://huggingface.co/RefalMachine/RuadaptQwen3-4B-Instruct-GGUF)
+and [Qwen3.5 4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), both Q3_K_S.
+Budget about 3.98 GB of downloads with the control already present, or 5.26 GB
+for all three. Keep at least 512 MiB extra free for results and allow space for
+the Docker image. Run `prepare --suite writing` again after a transfer interruption.
+
+The three writers run sequentially with three CPU threads, a 2048-token context,
+one request at a time and a microbatch of 128. All three get the same revised
+prompt, the original 12 pairs of fictional sources and six new pairs. The control
+produces fresh answers. Headline selection and live news are excluded. The optional
+`probe --suite writing --name writing-01` covers two of the 18 cases per writer.
+Use the same suite and name to continue after a probe or interruption. Use a new
+name for an independent trial. Leave the original series in place.
+
+The writing trial checks Linux memory counters independently of Docker. Each
+model needs 3168 MiB of available system RAM before startup. The monitor samples
+every two seconds. It stops inference if the server's peak resident memory plus
+the runner's current RSS exceeds 2400 MiB, available RAM falls below 768 MiB,
+or required counters disappear. It also stops after 10 seconds of sustained
+system swap traffic of at least 1 MiB/s or 64 major server page faults/s during
+generation. It cannot prevent a sudden out-of-memory kill between samples.
+If stopped, check the log and available RAM before resuming.
+
+In `data/llm/results/writing-01/`, open `blind.html` first. Compare the original
+12 stories, then the six new ones, before revealing the writers. Look for unsupported
+claims, missing qualifiers, wrong units, weak attribution and unnatural Russian.
+The two groups are scored separately. `report.md` gives performance, refusals,
+format errors and hints for manual checks. Hints can miss errors or flag a valid
+paraphrase. `memory.csv` records Unix time, model, current and peak server RSS,
+combined RSS, available RAM, swap traffic and major page faults per second.
