@@ -11,7 +11,8 @@ from pathlib import Path
 from threading import Event, Thread
 
 log = logging.getLogger("llm.memory")
-BUDGET = 2400
+DEFAULT_BUDGET = 2400
+QWEN35_4B_BUDGET = 2560
 RESERVE = 768
 PAGE_KIB = os.sysconf("SC_PAGE_SIZE") // 1024
 COLUMNS = (
@@ -51,6 +52,7 @@ class MemoryGuard:
     ) -> None:
         self.path = folder / "memory.csv"
         self.model = model
+        self.budget = QWEN35_4B_BUDGET if model == "qwen35_4b" else DEFAULT_BUDGET
         self.proc = proc
         self.interval = interval
         self.ready = False
@@ -60,9 +62,10 @@ class MemoryGuard:
 
     def preflight(self) -> None:
         available = _counters(self.proc / "meminfo", "MemAvailable:")[0] // 1024
-        if available < BUDGET + RESERVE:
+        required = self.budget + RESERVE
+        if available < required:
             raise RuntimeError(
-                f"MemAvailable {available} MiB, need {BUDGET + RESERVE} MiB before loading. "
+                f"MemAvailable {available} MiB, need {required} MiB before loading. "
                 "Retry after other heavy work finishes."
             )
         if self.path.is_symlink():
@@ -71,7 +74,7 @@ class MemoryGuard:
             "%s · memory guard · available %d MiB · budget %d MiB · reserve %d MiB",
             self.model,
             available,
-            BUDGET,
+            self.budget,
             RESERVE,
         )
 
@@ -114,10 +117,10 @@ class MemoryGuard:
                     round(available / 1024, 1),
                 )
             )
-        if max(rss, peak) + runner > BUDGET * 1024:
+        if max(rss, peak) + runner > self.budget * 1024:
             raise RuntimeError(
                 f"Server peak + runner RSS {(max(rss, peak) + runner) / 1024:.1f} MiB "
-                f"exceeds {BUDGET} MiB."
+                f"exceeds {self.budget} MiB."
             )
         if available < RESERVE * 1024:
             raise RuntimeError(f"MemAvailable below {RESERVE} MiB.")

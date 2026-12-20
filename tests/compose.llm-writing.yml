@@ -1,0 +1,6 @@
+# One container runs all three writers. The per-model RSS guard also works
+# on Pi kernels that ignore Docker's memory controller.
+services:
+  llm:
+    mem_limit: 2560m
+    memswap_limit: 2560m

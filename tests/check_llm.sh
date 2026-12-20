@@ -47,7 +47,21 @@ elevate=
 if ! docker version --format '{{.Server.Version}}' >/dev/null 2>&1; then
     elevate=sudo
 fi
+# Choose the container ceiling before sudo. Keep the classic trial at 2400 MiB.
+suite=classic
+previous=
+for option in "$@"; do
+    if [ "$previous" = --suite ]; then
+        suite=$option
+    elif [ "$option" = --suite=writing ]; then
+        suite=writing
+    fi
+    previous=$option
+done
 compose_llm() {
+    if [ "$suite" = writing ]; then
+        set -- -f tests/compose.llm-writing.yml "$@"
+    fi
     $elevate docker compose --env-file /dev/null -p ink-llm-lab -f docker-compose.yml "$@"
 }
 offline() {

@@ -23,11 +23,13 @@ from .review import review
 
 log = logging.getLogger("llm")
 VERSION = "v1.2.0 (7b923e60a)"
-# Opt-in monitoring and updated diagnostics leave classic generation unchanged.
-# Only this reviewed pair of workloads can share the original checkpoints.
+# Use the original identity only for these exact, reviewed revisions. Monitoring
+# and the Qwen3.5 4B memory limit leave prompts and inference settings unchanged.
 CLASSIC_ORIGINAL = "02465cfa09bb35b6698fe3c34d730f975e95a594b080a8e2b85bc17a60dc1f48"
-CLASSIC_COMPATIBILITY = {
-    "bf9103fb8f59940e2b961565e573167bfc0679de8d08d40f1062194a5594af0f": CLASSIC_ORIGINAL
+WRITING_ORIGINAL = "2387f9a7592b1dbdde77ce2fe16ea23be9d5fc73e52781e7bc8c5aadb7d85d3f"
+COMPATIBLE_WORKLOADS = {
+    "bf9103fb8f59940e2b961565e573167bfc0679de8d08d40f1062194a5594af0f": CLASSIC_ORIGINAL,
+    "25830f41b8035e3c85f9a4cf4de6d8b845fa1c6069f14f2590fede57d4f34bab": WRITING_ORIGINAL,
 }
 
 
@@ -68,18 +70,16 @@ class Checkpoint:
             inputs.extend(["writing.py", "guard.py"])
         for name in inputs:
             fingerprint.update(Path(__file__).with_name(name).read_bytes())
+        digest = fingerprint.hexdigest()
         config: dict[str, Any] = {
             "version": VERSION,
             "threads": threads,
             "context": context,
             "models": {m.key: asdict(m) for m in models},
-            "workload": fingerprint.hexdigest(),
+            "workload": COMPATIBLE_WORKLOADS.get(digest, digest),
         }
         if suite == "writing":
             config.update(suite=suite, ubatch=128)
-        else:
-            digest = fingerprint.hexdigest()
-            config["workload"] = CLASSIC_COMPATIBILITY.get(digest, digest)
         keys = [m.key for m in models]
         path = folder / "checkpoint.json"
         if not path.exists():

@@ -32,6 +32,40 @@ def test_preflight_requires_a_system_reserve_and_visible_counters(tmp_path: Path
     guard.preflight()
 
 
+def test_only_qwen35_4b_can_pass_the_observed_writing_peak(tmp_path: Path) -> None:
+    from local_llm.guard import MemoryGuard
+
+    proc = tmp_path / "proc"
+    counters(proc, 47, free=3439)
+    guard = MemoryGuard(tmp_path, "qwen35_4b", proc=proc)
+    guard.preflight()
+    # A 2399.4 MiB server and a 26.7 MiB runner on the second story.
+    (proc / "47/status").write_text("VmRSS: 2456986 kB\nVmHWM: 2456986 kB\n")
+    (proc / "self/status").write_text("VmRSS: 27341 kB\n")
+    guard.sample(47, 0)
+    for key in ("qwen35", "ruadapt4"):
+        with pytest.raises(RuntimeError, match="2426.1 MiB exceeds 2400 MiB"):
+            MemoryGuard(tmp_path, key, proc=proc).sample(47, 0)
+    counters(proc, 47, rss=2536)
+    with pytest.raises(RuntimeError, match="2560 MiB"):
+        guard.sample(47, 2)
+
+
+def test_qwen35_4b_keeps_the_full_system_reserve(tmp_path: Path) -> None:
+    from local_llm.guard import MemoryGuard
+
+    proc = tmp_path / "proc"
+    guard = MemoryGuard(tmp_path, "qwen35_4b", proc=proc)
+    counters(proc, 47, free=3327)
+    with pytest.raises(RuntimeError, match="3328 MiB"):
+        guard.preflight()
+    counters(proc, 47, free=3328)
+    guard.preflight()
+    counters(proc, 47, free=767)
+    with pytest.raises(RuntimeError, match="768 MiB"):
+        guard.sample(47, 0)
+
+
 def test_guard_stops_the_actual_child_during_load_and_records_the_peak(tmp_path: Path) -> None:
     from local_llm.guard import MemoryGuard
 
@@ -76,13 +110,13 @@ def test_short_memory_spike_is_visible_after_rss_has_fallen(tmp_path: Path) -> N
     proc = tmp_path / "proc"
     guard = MemoryGuard(tmp_path, "qwen35_4b", proc=proc)
     counters(proc, 47, free=1600)
-    (proc / "47/status").write_text("VmRSS: 1048576 kB\nVmHWM: 2457600 kB\n")
-    with pytest.raises(RuntimeError, match="2400"):
+    (proc / "47/status").write_text("VmRSS: 1048576 kB\nVmHWM: 2621440 kB\n")
+    with pytest.raises(RuntimeError, match="2560"):
         guard.sample(47, 0)
     with (tmp_path / "memory.csv").open() as handle:
         row = next(csv.DictReader(handle))
     assert float(row["rss_mib"]) == 1024
-    assert float(row["peak_mib"]) == 2400
+    assert float(row["peak_mib"]) == 2560
     assert float(row["available_mib"]) == 1600
 
 

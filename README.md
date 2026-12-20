@@ -219,14 +219,25 @@ produces fresh answers. Headline selection and live news are excluded. The optio
 Use the same suite and name to continue after a probe or interruption. Use a new
 name for an independent trial. Leave the original series in place.
 
-The writing trial checks Linux memory counters independently of Docker. Each
-model needs 3168 MiB of available system RAM before startup. The monitor samples
-every two seconds. It stops inference if the server's peak resident memory plus
-the runner's current RSS exceeds 2400 MiB, available RAM falls below 768 MiB,
-or required counters disappear. It also stops after 10 seconds of sustained
+The writing trial checks Linux memory counters every two seconds independently
+of Docker. The helper sets the container limit to 2560 MiB with no additional
+swap allowance. Each writer has a separate budget for the server's peak RSS
+plus the trial runner's current RSS. The startup check reserves another 768 MiB.
+
+| Writer | RSS budget | Minimum available RAM before loading |
+|---|---:|---:|
+| Qwen3.5 2B, RuadaptQwen3 4B | 2400 MiB | 3168 MiB |
+| Qwen3.5 4B | 2560 MiB | 3328 MiB |
+
+The monitor stops inference if the budget is exceeded, available RAM falls
+below 768 MiB, or required counters disappear. It also stops after 10 seconds of sustained
 system swap traffic of at least 1 MiB/s or 64 major server page faults/s during
 generation. It cannot prevent a sudden out-of-memory kill between samples.
-If stopped, check the log and available RAM before resuming.
+If stopped, check the log and available RAM before resuming. To resume a series
+that hit the previous 2400 MiB cap on Qwen3.5 4B, rebuild with
+`sh tests/check_llm.sh check --suite writing` and repeat the original launch
+with the same series name. This keeps the saved responses and blind review
+order without downloading the weights again.
 
 In `data/llm/results/writing-01/`, open `blind.html` first. Compare the original
 12 stories, then the six new ones, before revealing the writers. Look for unsupported

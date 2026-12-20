@@ -216,6 +216,39 @@ def test_failed_guard_cannot_skip_the_interrupted_story_or_erase_work(
     assert fake_pi[20] == "story-03"
 
 
+def test_pre_fix_writing_checkpoint_resumes_at_story_two_without_reordering(
+    tmp_path: Path, fake_pi: list[str]
+) -> None:
+    from local_llm.trial import run
+
+    run("run", tmp_path, tmp_path, suite="writing")
+    path = tmp_path / "checkpoint.json"
+    saved = json.loads(path.read_text())
+    # The exact writing workload from 40e0330, before the memory cap adjustment.
+    original = "2387f9a7592b1dbdde77ce2fe16ea23be9d5fc73e52781e7bc8c5aadb7d85d3f"
+    saved["config"]["workload"] = original
+    last = saved["answers"]["qwen35_4b"]
+    saved["answers"]["qwen35_4b"] = {"story-01": last["story-01"]}
+    (tmp_path / "blind.html").unlink()
+    fake_pi.clear()
+    for name, value in (("workload", "0" * 64), ("ubatch", 64)):
+        broken = dict(saved, config={**saved["config"], name: value})
+        path.write_text(json.dumps(broken))
+        with pytest.raises(ValueError, match="incompatible"):
+            run("run", tmp_path, tmp_path, suite="writing")
+        assert json.loads(path.read_text()) == broken
+    assert not fake_pi
+    path.write_text(json.dumps(saved))
+    assert run("run", tmp_path, tmp_path, suite="writing") == 0
+    assert fake_pi == [f"story-{i:02}" for i in range(2, 19)]
+    resumed = json.loads(path.read_text())
+    assert resumed["order"] == saved["order"]
+    for model, answers in saved["answers"].items():
+        for story, old in answers.items():
+            assert resumed["answers"][model][story] == old
+    assert (tmp_path / "blind.html").read_text().count("<article>") == 54
+
+
 def test_failed_answer_is_visible_without_counting_it_as_an_editorial_skip(
     tmp_path: Path, fake_pi: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

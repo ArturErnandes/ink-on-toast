@@ -22,6 +22,7 @@ assert set(lab_mounts) == {"/app/data/llm/models", "/app/data/llm/results"}
 assert lab_mounts["/app/data/llm/models"]["read_only"]
 assert not lab_mounts["/app/data/llm/results"].get("read_only")
 assert lab["mem_limit"] == lab["memswap_limit"]
+assert int(lab["mem_limit"]) == 2400 * 2**20
 news = services["news"]
 assert news["profiles"] == ["tools"]
 assert news["build"]["target"] == "news"
@@ -64,6 +65,15 @@ assert all(config["networks"][n]["internal"] for n in client["networks"])
 volumes = {v["target"]: v for v in client["volumes"]}
 assert volumes["/app/data/layout"]["read_only"]
 assert not volumes["/run/cups/cups.sock"].get("bind", {}).get("create_host_path", False)
+'
+
+docker compose --env-file /dev/null -f docker-compose.yml -f tests/compose.llm-writing.yml \
+    --profile llm config --format json | python3 -c '
+import json, sys
+lab = json.load(sys.stdin)["services"]["llm"]
+assert int(lab["mem_limit"]) == int(lab["memswap_limit"]) == 2560 * 2**20
+assert lab["network_mode"] == "none" and lab["read_only"]
+assert not lab.get("ports") and not lab.get("depends_on")
 '
 
 # Probe only the server entrypoint. Even a failed guard cannot start a real server.
