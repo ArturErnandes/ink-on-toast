@@ -18,7 +18,7 @@ h3{font-size:1.25rem;margin:16px 0 8px}
 section{border-top:1px solid #999da8;margin-top:34px;padding-top:24px}
 small,summary,#count{color:#1c3ac2;font:600 .84rem ui-monospace,monospace}
 summary{cursor:pointer;padding:6px 0}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(@@COLUMNS@@,minmax(0,1fr));gap:16px;margin-top:12px}
 article{background:white;border:1px solid #d7d8e0;padding:16px;display:flex;flex-direction:column;overflow-wrap:anywhere}
 article div{margin-bottom:20px}
 article p{font-family:Georgia,serif;font-size:1.1rem;line-height:1.45;white-space:pre-wrap}
@@ -40,14 +40,14 @@ h2 small{white-space:nowrap}
 </style>
 <nav><strong>Ink on Toast</strong><span id="count" aria-live="polite"></span>
 <button type="button" id="next" hidden>К новым сюжетам</button>
-<button type="button" id="reveal">Раскрыть модели</button></nav>
-<h1>Кому доверить заметку?</h1>
-<p>@@COUNT@@ вымышленных сюжетов. В каждом порядок моделей новый.
+<button type="button" id="reveal">Раскрыть @@SHOW@@</button></nav>
+<h1>@@TITLE@@</h1>
+<p>@@COUNT@@ вымышленных сюжетов. В каждом порядок вариантов случайный.
 Сверь имена, даты, единицы и ограничения. Проверь, что указанные источники подтверждают
 каждое утверждение. За выдуманный факт или искажение смысла ставь критическую ошибку.</p>
-<p id="guide" hidden>Сначала оцени 12 знакомых сюжетов, затем перейди к шести новым.
-Подсказки под источниками помогают найти возможные ошибки. Имена откроются по кнопке
-после перехода ко второй части.</p>
+<p id="guide" hidden>Сначала оцени @@FIRST@@ знакомых сюжетов, затем перейди к шести новым.
+Подсказки под источниками помогают найти возможные ошибки. Кнопка раскрытия станет
+доступна после перехода ко второй части.</p>
 <p id="save"></p><div id="score" hidden></div>
 <main>@@CASES@@</main>
 <script>
@@ -63,7 +63,7 @@ if(split){
   next.onclick=()=>{
     second=!second;
     for(const s of document.querySelectorAll("section"))s.hidden=s.hasAttribute("data-new")!==second;
-    next.textContent=second?"К первым 12 сюжетам":"К новым сюжетам";
+    next.textContent=second?"К первым @@FIRST@@ сюжетам":"К новым сюжетам";
     reveal.disabled=false;
     window.scrollTo(0,0);update();
   };
@@ -98,7 +98,7 @@ for(const f of fields)f.addEventListener("change",()=>{
 });
 document.getElementById("reveal").addEventListener("click",function(){
   score.hidden=!score.hidden;
-  this.textContent=score.hidden?"Раскрыть модели":"Скрыть модели";
+  this.textContent=score.hidden?"Раскрыть @@SHOW@@":"Скрыть @@SHOW@@";
   for(const n of document.querySelectorAll(".identity"))n.hidden=score.hidden;
   update();
 });

@@ -7,17 +7,18 @@ import logging
 import os
 import secrets
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 from . import engine, writing
+from .cases import Task
 from .engine import Answer
 from .guard import MemoryGuard
 from .metrics import Measurements
-from .models import catalogue, verify
+from .models import Model, catalogue, verify
 from .report import TASKS, Answers, remaining, summary, total_remaining
 from .review import review
 
@@ -30,6 +31,9 @@ WRITING_ORIGINAL = "2387f9a7592b1dbdde77ce2fe16ea23be9d5fc73e52781e7bc8c5aadb7d8
 COMPATIBLE_WORKLOADS = {
     "bf9103fb8f59940e2b961565e573167bfc0679de8d08d40f1062194a5594af0f": CLASSIC_ORIGINAL,
     "25830f41b8035e3c85f9a4cf4de6d8b845fa1c6069f14f2590fede57d4f34bab": WRITING_ORIGINAL,
+    # Longer HTTP timeout only on editorial requests. Originals still use 480 s.
+    "5e1d923a537977be88341d5fb0666c07184b222e1ce566e95832d8b51e2d574d": CLASSIC_ORIGINAL,
+    "6dc308695557f4b02a8ae1a26cecfdb1da1744968c5d800c8ff4a23b157775ee": WRITING_ORIGINAL,
 }
 
 
@@ -45,11 +49,71 @@ def exclusive(directory: Path) -> Iterator[None]:
 
 def _save(path: Path, value: str) -> None:
     tmp = path.with_suffix(".tmp")
+    if tmp.is_symlink() or path.is_symlink():
+        raise ValueError("A trial file cannot be a symbolic link.")
     with tmp.open("w", encoding="utf-8") as f:
         f.write(value)
         f.flush()
         os.fsync(f.fileno())
     tmp.replace(path)
+
+
+def configuration(threads: int, context: int, suite: str) -> dict[str, Any]:
+    fingerprint = hashlib.sha256()
+    inputs = ["cases.py", "engine.py"]
+    if suite in ("writing", "editorial"):
+        inputs.extend(["writing.py", "guard.py"])
+    if suite == "editorial":
+        inputs.append("editorial.py")
+    for name in inputs:
+        fingerprint.update(Path(__file__).with_name(name).read_bytes())
+    digest = fingerprint.hexdigest()
+    config: dict[str, Any] = {
+        "version": VERSION,
+        "threads": threads,
+        "context": context,
+        "models": {m.key: asdict(m) for m in catalogue(suite)},
+        "workload": COMPATIBLE_WORKLOADS.get(digest, digest),
+    }
+    if suite in ("writing", "editorial"):
+        config.update(suite=suite, ubatch=128)
+    return config
+
+
+@contextmanager
+def model_session(
+    weights: Path,
+    model: Model,
+    threads: int,
+    context: int,
+    stats: Measurements,
+    starts: list[float],
+    guard: MemoryGuard | None,
+) -> Iterator[Callable[[Task, str], Answer]]:
+    """Verify once and keep exactly one model resident across stateless requests."""
+    key = model.key
+    stats.begin_pass()
+    with stats.watch(f"{key} · verifying GGUF"):
+        path = verify(weights, model)
+    log.info("%s · SHA-256 OK · loading model", key)
+    start = time.monotonic()
+    with ExitStack() as active:
+        with stats.watch(f"{key} · loading model"):
+            pid = active.enter_context(engine.server(path, threads, context, guard=guard))
+        seconds = time.monotonic() - start
+        starts.append(round(seconds, 3))
+        log.info("%s · ready in %.1fs", key, seconds)
+
+        def generate(task: Task, phase: str) -> Answer:
+            log.info("%s · started", phase)
+            with stats.watch(phase, pid):
+                answer = engine.generate(task)
+            if guard and guard.peak_mib:
+                stats.peak_rss_mib = max(stats.peak_rss_mib or 0, guard.peak_mib)
+            return answer
+
+        yield generate
+    log.info("%s · model unloaded", key)
 
 
 @dataclass
@@ -62,25 +126,11 @@ class Checkpoint:
 
     @classmethod
     def open(cls, folder: Path, threads: int, context: int, suite: str = "classic") -> "Checkpoint":
-        models = catalogue(suite)
+        if suite not in ("classic", "writing"):
+            raise ValueError("Not a single-request trial.")
         tasks = writing.TASKS if suite == "writing" else TASKS
-        fingerprint = hashlib.sha256()
-        inputs = ["cases.py", "engine.py"]
-        if suite == "writing":
-            inputs.extend(["writing.py", "guard.py"])
-        for name in inputs:
-            fingerprint.update(Path(__file__).with_name(name).read_bytes())
-        digest = fingerprint.hexdigest()
-        config: dict[str, Any] = {
-            "version": VERSION,
-            "threads": threads,
-            "context": context,
-            "models": {m.key: asdict(m) for m in models},
-            "workload": COMPATIBLE_WORKLOADS.get(digest, digest),
-        }
-        if suite == "writing":
-            config.update(suite=suite, ubatch=128)
-        keys = [m.key for m in models]
+        config = configuration(threads, context, suite)
+        keys = list(config["models"])
         path = folder / "checkpoint.json"
         if not path.exists():
             if (folder / "blind.html").exists() or (folder / "report.md").exists():
@@ -152,12 +202,21 @@ def run(
     context: int = 2048,
     only: str | None = None,
     suite: str = "classic",
+    baseline: str | None = None,
 ) -> int:
     models = catalogue(suite)
     if only is not None and only not in {m.key for m in models}:
         raise ValueError("Model is outside the selected suite.")
-    if suite == "writing" and (threads, context) != (3, 2048):
+    if suite in ("writing", "editorial") and (threads, context) != (3, 2048):
         raise ValueError("Writing requires 3 threads and a 2048-token context.")
+    if folder.is_symlink():
+        raise ValueError("A series directory cannot be a symbolic link.")
+    if suite == "editorial":
+        from .comparison import compare
+
+        return compare(stage, weights, folder, baseline)
+    if baseline is not None or folder.name.startswith("editorial-"):
+        raise ValueError("Use --suite editorial for paired trials.")
     folder.mkdir(parents=True, exist_ok=True)
     state = Checkpoint.open(folder, threads, context, suite)
     if suite == "writing":
@@ -183,24 +242,12 @@ def run(
         )
         if todo:
             guard = MemoryGuard(folder, key) if suite == "writing" else None
-            stats.begin_pass()
-            with stats.watch(f"{key} · verifying GGUF"):
-                path = verify(weights, model)
-            log.info("%s · SHA-256 OK · loading model", key)
-            start = time.monotonic()
-            with ExitStack() as active:
-                with stats.watch(f"{key} · loading model"):
-                    pid = active.enter_context(engine.server(path, threads, context, guard=guard))
-                seconds = time.monotonic() - start
-                state.starts[key].append(round(seconds, 3))
-                log.info("%s · ready in %.1fs", key, seconds)
+            with model_session(
+                weights, model, threads, context, stats, state.starts[key], guard
+            ) as generate:
                 for i, task in enumerate(todo, len(tasks) - len(todo) + 1):
                     phase = f"{key} · {i:02}/{len(tasks)} · {task.key}"
-                    log.info("%s · started", phase)
-                    with stats.watch(phase, pid):
-                        answer = engine.generate(task)
-                    if guard and guard.peak_mib:
-                        stats.peak_rss_mib = max(stats.peak_rss_mib or 0, guard.peak_mib)
+                    answer = generate(task, phase)
                     saved[task.key] = answer
                     state.save(folder)
                     if (i % 5 == 0 or i == 2) and (eta := remaining(saved, suite)) is not None:
@@ -216,7 +263,6 @@ def run(
                         answer.output_tokens,
                         stats.peak_rss_mib or "n/a",
                     )
-            log.info("%s · model unloaded", key)
         failures += sum(saved[t.key].error is not None for t in tasks)
         state.reports(folder)
         eta = remaining(saved, suite)

@@ -24,6 +24,7 @@ case "$mode" in
     *)
         echo 'Usage: sh tests/check_llm.sh prepare|check|probe|run|start|status'
         echo 'Use --suite writing on prepare and run for the second comparison.'
+        echo 'Use --suite editorial for the third. Add --baseline writing-01 on probe/run/start to reuse 18 answers.'
         echo 'Classic models: qwen25|vikhr|qwen35. Writing: qwen35|ruadapt4|qwen35_4b.'
         echo 'Trial options: --model KEY --threads 3|4 --context 2048|4096 --name ID'
         [ "$mode" = help ] && exit 0
@@ -53,13 +54,13 @@ previous=
 for option in "$@"; do
     if [ "$previous" = --suite ]; then
         suite=$option
-    elif [ "$option" = --suite=writing ]; then
-        suite=writing
+    elif [ "${option#--suite=}" != "$option" ]; then
+        suite=${option#--suite=}
     fi
     previous=$option
 done
 compose_llm() {
-    if [ "$suite" = writing ]; then
+    if [ "$suite" = writing ] || [ "$suite" = editorial ]; then
         set -- -f tests/compose.llm-writing.yml "$@"
     fi
     $elevate docker compose --env-file /dev/null -p ink-llm-lab -f docker-compose.yml "$@"
@@ -76,8 +77,13 @@ case "$mode" in
 import os, pathlib, subprocess
 from local_llm.report import TASKS
 from local_llm.writing import TASKS as writing
+from local_llm.editorial import TASKS as editorial
+from local_llm.comparison import compare
+from local_llm.comparison_report import check_templates
+check_templates()
 assert os.getuid() != 0 and len(TASKS) == 37
 assert len(writing) == 18 and all(t.story and not t.cards for t in writing)
+assert len(editorial) == 24 and editorial[:18] == writing and callable(compare)
 active = {p.parent.name for p in pathlib.Path("/sys/class/net").glob("*/flags")
           if int(p.read_text(), 16) & 1}
 assert active == {"lo"}, "Unexpected active network interface"

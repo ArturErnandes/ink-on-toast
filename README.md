@@ -246,3 +246,48 @@ The two groups are scored separately. `report.md` gives performance, refusals,
 format errors and hints for manual checks. Hints can miss errors or flag a valid
 paraphrase. `memory.csv` records Unix time, model, current and peak server RSS,
 combined RSS, available RAM, swap traffic and major page faults per second.
+
+### Stage three · compare a single request with a reviewed draft
+
+This offline experiment uses Qwen3.5 4B Q3_K_S for both methods. It keeps the
+stage-two thread count, context, microbatch and memory guard. Allow at least
+3328 MiB of available RAM before loading. No database or credentials are required.
+
+With the stage-two weights and results already on the Pi, rebuild the image and
+start a separate series. If a viewer starts the run, use just the first command.
+
+```sh
+sh tests/check_llm.sh check --suite editorial
+sh tests/check_llm.sh start --suite editorial --name editorial-01 --baseline writing-01
+sh tests/check_llm.sh status
+```
+
+The first launch reads the 18 valid Qwen3.5 4B responses in
+`data/llm/results/writing-01/checkpoint.json` after checking the model,
+engine, settings and workload. It copies them into the new checkpoint and
+leaves the earlier series intact. A missing or incompatible baseline stops
+the run. Six new fictional source pairs get both methods from scratch.
+
+On a fresh Pi, use `sh tests/check_llm.sh prepare --suite editorial` to obtain
+only the 4B model. Omit `--baseline writing-01` to generate all 24 controls.
+Use a new name starting with `editorial-` for each independent run. An optional
+`probe` with the same options covers two pairs that count towards the full run.
+Repeat the original launch command after an interruption. Only the unfinished
+request and the remaining work need to run.
+
+The writer receives selected verbatim passages with source IDs. A fresh request
+to the same model checks the draft against both originals. An empty selection
+skips the story. A fixable draft gets one revision and a fresh check. A rejected
+draft stays out of the result. Format failures are counted separately. The
+model never receives the expected editorial decision or the control answer.
+The estimated time left varies with the number of skips and revisions.
+
+Read the files under `data/llm/results/editorial-01/` in this order.
+
+1. In `blind.html`, grade the two shuffled versions of each story before revealing
+   the methods. The 18 familiar cases and six new ones have separate scores.
+2. In `audit.html`, inspect selected passages, drafts, citations, reviewer comments
+   and revisions. The same model can repeat its own factual mistakes.
+3. Use `report.md` for changes in abstentions, format errors, timing and memory.
+   The run time excludes reused requests. The method comparison includes the
+   original control times. `memory.csv` records the same counters as stage two.

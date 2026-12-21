@@ -76,7 +76,7 @@ def generate(task: Task) -> Answer:
         "chat_template_kwargs": {"enable_thinking": False},
         "response_format": {"type": "json_object", "schema": task.schema},
     }
-    conn = HTTPConnection(HOST, PORT, timeout=480)
+    conn = HTTPConnection(HOST, PORT, timeout=getattr(task, "timeout", 480))
     start = time.monotonic()
     try:
         conn.request(

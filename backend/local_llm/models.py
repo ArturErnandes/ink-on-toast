@@ -56,7 +56,7 @@ MODELS = (
     ),
 )
 
-SUITES = ("classic", "writing")
+SUITES = ("classic", "writing", "editorial")
 WRITERS = (
     MODELS[2],  # Identical control file, including revision and digest.
     Model(
@@ -79,6 +79,8 @@ WRITERS = (
 
 
 def catalogue(suite: str) -> tuple[Model, ...]:
+    if suite == "editorial":
+        return (WRITERS[2],)
     if suite == "writing":
         return WRITERS
     if suite == "classic":
