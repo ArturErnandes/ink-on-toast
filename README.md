@@ -124,3 +124,170 @@ This cleanup does not erase Telegram history or database backups.
 Research uses only explicitly submitted text. The bot queues it locally for future
 work. This service does not run searches, process posts with AI, read channel history,
 or start publication or printing.
+
+## Local editor trial on the Pi
+
+Run the experiment manually from the repository root as your normal user. The helper
+uses sudo for Docker only if needed. The Pi needs 64-bit Linux, Python 3.11 or later,
+curl, Docker Compose and space for the image, 3.51 GB of weights and the results.
+Keep about 6 GB free before starting. No .env, pip installation or bot configuration
+is required. This experiment never publishes or prints.
+
+```sh
+sh tests/check_llm.sh prepare
+sh tests/check_llm.sh probe
+```
+
+Preparation builds the image and downloads the three Q4_K_M GGUF files into
+`data/llm/models/`. The [catalogue](backend/local_llm/models.py) pins each source
+revision, size and SHA-256. The candidates are
+[Qwen2.5 1.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF),
+[QVikhr 3 1.7B Instruction](https://huggingface.co/Vikhrmodels/QVikhr-3-1.7B-Instruction-noreasoning-GGUF)
+and [Qwen3.5 2B](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF).
+Repeat `prepare` to resume an interrupted transfer. A failed digest check blocks
+loading. Inspect and move aside any damaged final file before retrying.
+Use `sh tests/check_llm.sh check` for the build and isolation check alone.
+
+The probe starts each model separately in an offline container. Its only bind mounts
+are the read-only model directory and `data/llm/results/`. Compose requests a
+2400 MiB limit. A kernel without memory cgroups can ignore it. The service has
+no ports or dependencies. Each model sees one group of headlines and one
+pair of invented sources. Look for `LLM PROBE OK` and the combined remaining time.
+This estimate excludes verification and restarts and can change with answer length.
+
+### Compare the three models
+
+```sh
+sh tests/check_llm.sh start
+sh tests/check_llm.sh status
+tail -f data/llm/results/progress.log
+```
+
+`start` launches a detached container named `ink-llm-trial`. Closing SSH or stopping
+`tail` does not stop it. Use `sh tests/check_llm.sh run` instead for an attached trial.
+After an interruption, rerun the same command to resume at the next unsaved request.
+One trial can run at a time. The default series uses three CPU threads, one server
+slot and 2048 tokens of total context. To try a different series on one finalist,
+use `sh tests/check_llm.sh run --model vikhr --threads 4 --context 4096`.
+Use `--name second` on both commands for a fresh series with the same settings.
+
+Each model gets 25 groups of eight headlines and 12 writing tasks, including the two
+requests from the probe. The first 40 headlines are a subset of 200 chosen from
+1,257 synthetic cards using known event keys. This tests coverage on a labelled
+fixture. Production clustering and live sources are outside the trial. The 12
+bilingual writing cases are independent of the selection results, so each writer
+gets the same evidence. Two cases call for abstention.
+
+On completion, check `data/llm/results/t3-c2048/` for the default series.
+
+- `blind.html` contains all 36 variants with the model order shuffled per story.
+  Copy it to your computer, open it locally, compare the sources, rate the texts and
+  then reveal the models. Ratings stay in the browser when local storage is available.
+- `report.md` includes measured timings, time estimates, memory, temperature where
+  available, selection coverage, invalid responses and abstentions.
+- `checkpoint.json` holds answers, model identities, metrics and progress. Keep it
+  private and unchanged for resume. It is saved after each response.
+
+`LLM RUN OK` means all responses passed structural validation. Check claims and
+Russian prose by hand before choosing a model. Invalid responses stay visible as
+failures, with exit code 2 after the run. Startup or transport failures exit with
+code 1 and can be retried. `progress.log` contains no prompts or generated copy.
+
+### Stage two · compare Russian writing
+
+Run these commands on the Pi for a standalone comparison. If a viewer launches the
+trial for you, run only the preparation command here.
+
+```sh
+sh tests/check_llm.sh prepare --suite writing
+sh tests/check_llm.sh start --suite writing --name writing-01
+sh tests/check_llm.sh status
+```
+
+Preparation verifies and reuses the same Qwen3.5 2B Q4_K_M file as the first trial.
+It adds [RuadaptQwen3 4B Instruct](https://huggingface.co/RefalMachine/RuadaptQwen3-4B-Instruct-GGUF)
+and [Qwen3.5 4B](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF), both Q3_K_S.
+Budget about 3.98 GB of downloads with the control already present, or 5.26 GB
+for all three. Keep at least 512 MiB extra free for results and allow space for
+the Docker image. Run `prepare --suite writing` again after a transfer interruption.
+
+The three writers run sequentially with three CPU threads, a 2048-token context,
+one request at a time and a microbatch of 128. All three get the same revised
+prompt, the original 12 pairs of fictional sources and six new pairs. The control
+produces fresh answers. Headline selection and live news are excluded. The optional
+`probe --suite writing --name writing-01` covers two of the 18 cases per writer.
+Use the same suite and name to continue after a probe or interruption. Use a new
+name for an independent trial. Leave the original series in place.
+
+The writing trial checks Linux memory counters every two seconds independently
+of Docker. The helper sets the container limit to 2560 MiB with no additional
+swap allowance. Each writer has a separate budget for the server's peak RSS
+plus the trial runner's current RSS. The startup check reserves another 768 MiB.
+
+| Writer | RSS budget | Minimum available RAM before loading |
+|---|---:|---:|
+| Qwen3.5 2B, RuadaptQwen3 4B | 2400 MiB | 3168 MiB |
+| Qwen3.5 4B | 2560 MiB | 3328 MiB |
+
+The monitor stops inference if the budget is exceeded, available RAM falls
+below 768 MiB, or required counters disappear. It also stops after 10 seconds of sustained
+system swap traffic of at least 1 MiB/s or 64 major server page faults/s during
+generation. It cannot prevent a sudden out-of-memory kill between samples.
+If stopped, check the log and available RAM before resuming. To resume a series
+that hit the previous 2400 MiB cap on Qwen3.5 4B, rebuild with
+`sh tests/check_llm.sh check --suite writing` and repeat the original launch
+with the same series name. This keeps the saved responses and blind review
+order without downloading the weights again.
+
+In `data/llm/results/writing-01/`, open `blind.html` first. Compare the original
+12 stories, then the six new ones, before revealing the writers. Look for unsupported
+claims, missing qualifiers, wrong units, weak attribution and unnatural Russian.
+The two groups are scored separately. `report.md` gives performance, refusals,
+format errors and hints for manual checks. Hints can miss errors or flag a valid
+paraphrase. `memory.csv` records Unix time, model, current and peak server RSS,
+combined RSS, available RAM, swap traffic and major page faults per second.
+
+### Stage three · compare a single request with a reviewed draft
+
+This offline experiment uses Qwen3.5 4B Q3_K_S for both methods. It keeps the
+stage-two thread count, context, microbatch and memory guard. Allow at least
+3328 MiB of available RAM before loading. No database or credentials are required.
+
+With the stage-two weights and results already on the Pi, rebuild the image and
+start a separate series. If a viewer starts the run, use just the first command.
+
+```sh
+sh tests/check_llm.sh check --suite editorial
+sh tests/check_llm.sh start --suite editorial --name editorial-01 --baseline writing-01
+sh tests/check_llm.sh status
+```
+
+The first launch reads the 18 valid Qwen3.5 4B responses in
+`data/llm/results/writing-01/checkpoint.json` after checking the model,
+engine, settings and workload. It copies them into the new checkpoint and
+leaves the earlier series intact. A missing or incompatible baseline stops
+the run. Six new fictional source pairs get both methods from scratch.
+
+On a fresh Pi, use `sh tests/check_llm.sh prepare --suite editorial` to obtain
+only the 4B model. Omit `--baseline writing-01` to generate all 24 controls.
+Use a new name starting with `editorial-` for each independent run. An optional
+`probe` with the same options covers two pairs that count towards the full run.
+Repeat the original launch command after an interruption. Only the unfinished
+request and the remaining work need to run.
+
+The writer receives selected verbatim passages with source IDs. A fresh request
+to the same model checks the draft against both originals. An empty selection
+skips the story. A fixable draft gets one revision and a fresh check. A rejected
+draft stays out of the result. Format failures are counted separately. The
+model never receives the expected editorial decision or the control answer.
+The estimated time left varies with the number of skips and revisions.
+
+Read the files under `data/llm/results/editorial-01/` in this order.
+
+1. In `blind.html`, grade the two shuffled versions of each story before revealing
+   the methods. The 18 familiar cases and six new ones have separate scores.
+2. In `audit.html`, inspect selected passages, drafts, citations, reviewer comments
+   and revisions. The same model can repeat its own factual mistakes.
+3. Use `report.md` for changes in abstentions, format errors, timing and memory.
+   The run time excludes reused requests. The method comparison includes the
+   original control times. `memory.csv` records the same counters as stage two.
