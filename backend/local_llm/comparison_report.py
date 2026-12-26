@@ -5,8 +5,8 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from . import writing
-from .editorial import MARKER, TASKS, Outcome, Steps, evidence, problems
+from . import factcheck, writing
+from .editorial import MARKER, TASKS, Outcome, Quotes, Steps, evidence, problems
 from .metrics import Measurements
 from .review import sheet
 
@@ -17,6 +17,9 @@ STAGES = {
     "check": "Проверка",
     "edit": "Правка",
     "recheck": "Повторная проверка",
+    "verify": "Сверка по фразам",
+    "repair": "Точечная правка",
+    "confirm": "Сверка после правки",
 }
 STATUS = {
     "accepted": "Принято сразу",
@@ -24,7 +27,9 @@ STATUS = {
     "skipped": "Нет опоры",
     "rejected": "Отклонено",
     "invalid": "Ошибка формата",
+    "held": "Отложено",
 }
+REVIEWERS = {"legacy": "Общая проверка", "claims": "По фразам"}
 VERDICT = {"accept": "Принять", "revise": "Исправить", "reject": "Отклонить"}
 Batches = dict[str, Steps]
 Results = dict[str, Outcome]
@@ -39,7 +44,15 @@ def check_templates() -> None:
             raise ValueError(f"Missing or invalid template {name}. Rebuild the image.") from None
 
 
-def blind(steps: Batches, results: Results, order: dict[str, list[str]]) -> str:
+def blind(
+    steps: Batches, results: Results, order: dict[str, list[str]], controls: Results | None = None
+) -> str:
+    if controls is not None:
+        variants = {
+            "legacy": {key: result.output for key, result in controls.items()},
+            "claims": {key: result.output for key, result in results.items()},
+        }
+        return sheet(factcheck.TASKS, variants, order, REVIEWERS, "factcheck")
     outputs = {
         "direct": {key: steps[key]["direct"].output for key in results},
         "reviewed": {key: result.output for key, result in results.items()},
@@ -65,9 +78,38 @@ def _article(output: dict[str, Any]) -> str:
     )
 
 
-def audit(steps: Batches, results: Results) -> str:
+def _claims(batch: Steps, phase: str, decision: dict[str, Any], quotes: Quotes) -> str:
+    article = batch["draft" if phase == "verify" else "repair"].output
+    assert article
+    rows = []
+    for key, text in factcheck.parts(article).items():
+        item = decision[key]
+        links = ", ".join(item["refs"])
+        label = factcheck.ISSUES[item["issue"]]
+        rows.append(
+            f"<li><b>{factcheck.part_name(key)} · {escape(links)}</b> {label}<br>"
+            f"{escape(text)}</li>"
+        )
+    event = factcheck.EVENTS[decision["event"]]
+    body = f"<p>{event} · основа {escape(decision['basis'])}</p><ul>{''.join(rows)}</ul>"
+    if decision["event"] == "confirmed":
+        notes = factcheck.findings(article, decision, quotes)
+        if notes:
+            body += f"<p>Замечания · {escape(' '.join(notes))}</p>"
+    return body
+
+
+def _decision(outcome: Outcome) -> str:
+    links = ", ".join(map(str, outcome.output["sources"])) if outcome.output else ""
+    line = STATUS[outcome.status]
+    if outcome.reason in factcheck.EVENTS:
+        line += " · " + factcheck.EVENTS[outcome.reason].lower()
+    return line + (f" · источники {escape(links)}" if links else "")
+
+
+def audit(steps: Batches, results: Results, controls: Results | None = None) -> str:
     sections = []
-    for task in TASKS:
+    for task in TASKS if controls is None else factcheck.TASKS:
         key, story, quotes = task.key, task.story, evidence(task)
         assert story is not None
         batch, outcome = steps[key], results[key]
@@ -92,14 +134,19 @@ def audit(steps: Batches, results: Results) -> str:
                 calls.append(f"<p>{escape(', '.join(chosen)) or 'Фразы не выбраны.'}</p>")
             elif phase in ("check", "recheck"):
                 calls.append(f"<p><b>{VERDICT[value['verdict']]}</b> {escape(value['note'])}</p>")
+            elif phase in ("verify", "confirm"):
+                calls.append(_claims(batch, phase, value, quotes))
             else:
                 calls.append(_article(value))
                 notes = problems(value, quotes) if phase != "direct" else _diagnostics(key, value)
                 if notes:
                     calls.append("<p>Автопроверка · " + escape(" · ".join(notes)) + "</p>")
-        final = outcome.output
-        links = ", ".join(map(str, final["sources"])) if final else ""
-        summary_line = STATUS[outcome.status] + (f" · источники {links}" if links else "")
+        summary_line = _decision(outcome)
+        if controls is not None:
+            summary_line = (
+                f"{REVIEWERS['legacy']} · {_decision(controls[key])}<br>"
+                f"{REVIEWERS['claims']} · {summary_line}"
+            )
         sections.append(f"""<section>
           <h2>{key[-2:]} · {story.languages.upper()} <span>{summary_line}</span></h2>
           <ul>{"".join(fragments)}</ul>
@@ -175,6 +222,7 @@ def summary(
         " · ".join(
             f"{name} {sum(v.status == code for v in results.values())}"
             for code, name in STATUS.items()
+            if code != "held"
         ),
         "## Время новых запросов",
         "| Шаг | Вызовов | Всего, мин | Медиана, с |\n|---|---:|---:|---:|",

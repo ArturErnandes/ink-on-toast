@@ -36,19 +36,22 @@ def main(
     parser.add_argument("--suite", choices=SUITES, default="classic")
     parser.add_argument("--model", help="Limit the run to one model in the selected suite")
     parser.add_argument("--name", type=_name, help="Separate series of measurements")
-    parser.add_argument("--baseline", type=_name, help="Reuse a complete 4B writing control")
+    parser.add_argument("--baseline", type=_name, help="Reuse a compatible earlier comparison")
     args = parser.parse_args(argv)
     keys = [m.key for m in catalogue(args.suite)]
     if args.model is not None and args.model not in keys:
         parser.error(f"Choose a model in {args.suite}: {', '.join(keys)}")
-    if args.suite in ("writing", "editorial") and (args.threads, args.context) != (3, 2048):
+    if args.suite != "classic" and (args.threads, args.context) != (3, 2048):
         parser.error("Writing trials use 3 threads and a 2048-token context.")
-    if args.suite == "editorial":
-        args.name = args.name or "editorial-01"
-        if not args.name.startswith("editorial-") or args.name == args.baseline:
-            parser.error("Choose a separate --name starting with editorial-.")
-    elif args.baseline or (args.name or "").startswith("editorial-"):
-        parser.error("Use --suite editorial for paired trials.")
+    if args.suite in ("editorial", "factcheck"):
+        prefix = f"{args.suite}-"
+        args.name = args.name or f"{prefix}01"
+        if not args.name.startswith(prefix) or args.name == args.baseline:
+            parser.error(f"Choose a separate --name starting with {prefix}.")
+        if args.suite == "factcheck" and not (args.baseline or "").startswith("editorial-"):
+            parser.error("Fact checking requires --baseline editorial-01 or another editorial run.")
+    elif args.baseline or (args.name or "").startswith(("editorial-", "factcheck-")):
+        parser.error("Use --suite editorial or factcheck for paired trials.")
     setup_logging(stderr_only=True)
     prefix = "writing-" if args.suite == "writing" else ""
     name = args.name or f"{prefix}t{args.threads}-c{args.context}"

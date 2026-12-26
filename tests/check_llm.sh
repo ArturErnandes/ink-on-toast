@@ -25,6 +25,7 @@ case "$mode" in
         echo 'Usage: sh tests/check_llm.sh prepare|check|probe|run|start|status'
         echo 'Use --suite writing on prepare and run for the second comparison.'
         echo 'Use --suite editorial for the third. Add --baseline writing-01 on probe/run/start to reuse 18 answers.'
+        echo 'Use --suite factcheck --baseline editorial-01 for the fourth. Check validates all 24 controls offline.'
         echo 'Classic models: qwen25|vikhr|qwen35. Writing: qwen35|ruadapt4|qwen35_4b.'
         echo 'Trial options: --model KEY --threads 3|4 --context 2048|4096 --name ID'
         [ "$mode" = help ] && exit 0
@@ -60,7 +61,7 @@ for option in "$@"; do
     previous=$option
 done
 compose_llm() {
-    if [ "$suite" = writing ] || [ "$suite" = editorial ]; then
+    if [ "$suite" = writing ] || [ "$suite" = editorial ] || [ "$suite" = factcheck ]; then
         set -- -f tests/compose.llm-writing.yml "$@"
     fi
     $elevate docker compose --env-file /dev/null -p ink-llm-lab -f docker-compose.yml "$@"
@@ -74,16 +75,18 @@ case "$mode" in
         hardware
         compose_llm --progress plain build llm
         offline --entrypoint python3 llm -c '
-import os, pathlib, subprocess
+import argparse, os, pathlib, subprocess
 from local_llm.report import TASKS
 from local_llm.writing import TASKS as writing
 from local_llm.editorial import TASKS as editorial
-from local_llm.comparison import compare
+from local_llm.factcheck import TASKS as factcheck
+from local_llm.comparison import check_control, compare
 from local_llm.comparison_report import check_templates
 check_templates()
 assert os.getuid() != 0 and len(TASKS) == 37
 assert len(writing) == 18 and all(t.story and not t.cards for t in writing)
 assert len(editorial) == 24 and editorial[:18] == writing and callable(compare)
+assert len(factcheck) == 32 and factcheck[:24] == editorial
 active = {p.parent.name for p in pathlib.Path("/sys/class/net").glob("*/flags")
           if int(p.read_text(), 16) & 1}
 assert active == {"lo"}, "Unexpected active network interface"
@@ -91,7 +94,17 @@ assert not any(key.startswith(("POSTGRES_", "TELEGRAM_", "CUPS_")) for key in os
 assert not any(pathlib.Path(p).exists() for p in ("/app/.env","/run/cups/cups.sock","/var/run/docker.sock"))
 assert not os.access("data/llm/models",os.W_OK) and os.access("data/llm/results",os.W_OK)
 subprocess.run(["/app/llama-server","--version"],check=True)
-print("LLM CHECK OK")'
+options = argparse.ArgumentParser(allow_abbrev=False)
+options.add_argument("--suite")
+options.add_argument("--baseline")
+args, _ = options.parse_known_args()
+if args.suite == "factcheck" and args.baseline:
+    try:
+        drafts, errors = check_control(pathlib.Path("data/llm/results"), args.baseline)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None
+    print(f"CONTROL OK · {args.baseline} · {drafts} drafts · {errors} historical errors")
+print("LLM CHECK OK")' "$@"
         if [ "$mode" = prepare ]; then
             PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/backend" python3 -m local_llm.models "$@"
             echo 'LLM PREPARED'

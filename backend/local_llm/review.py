@@ -5,16 +5,18 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from . import writing
+from . import editorial, writing
 from .cases import STORIES, Task
 from .models import catalogue
 from .report import TASKS, Answers
 
 
-def _variant(output: dict[str, Any] | None, label: str, key: str, model: str) -> str:
+def _variant(
+    output: dict[str, Any] | None, label: str, key: str, model: str, *, claims: bool = False
+) -> str:
     if not output:
         article = "<p>Ответ не прошёл проверку формата.</p>"
-    elif output["action"] == "skip":
+    elif output["action"] in ("skip", "hold"):
         article = "<p>Пропустить материал.</p>"
     else:
         refs = ", ".join(str(i) for i in output["sources"])
@@ -22,14 +24,16 @@ def _variant(output: dict[str, Any] | None, label: str, key: str, model: str) ->
             f"<h3>{escape(output['title'])}</h3><p>{escape(output['body'])}</p>"
             f"<small>Источники · {refs}</small>"
         )
-    return f"""<article>
+    written = " data-written" if claims and output and output["action"] == "write" else ""
+    edit = "Нужна лёгкая правка" if claims else "Нужна правка"
+    return f"""<article{written}>
         <header><b>{label}</b> <span class="identity" hidden>{escape(model)}</span></header>
         <div>{article}</div>
         <label>Оценка варианта {label}
         <select data-model="{escape(model)}" id="{key}-{label}">
         <option value="">Без оценки</option>
         <option value="ready">Готово / верный отказ</option>
-        <option value="edit">Нужна правка</option>
+        <option value="edit">{edit}</option>
         <option value="redo">Переписать / ложный отказ</option>
         <option value="fail">Критическая ошибка</option>
         </select></label>
@@ -57,8 +61,9 @@ def sheet(
     names: dict[str, str],
     suite: str,
 ) -> str:
-    paired = suite == "editorial"
-    first = len(writing.TASKS) if paired else len(STORIES)
+    claims = suite == "factcheck"
+    paired = suite in ("editorial", "factcheck")
+    first = len(editorial.TASKS) if claims else len(writing.TASKS) if paired else len(STORIES)
     sections: list[str] = []
     for task in tasks:
         s = task.story
@@ -68,13 +73,19 @@ def sheet(
         hints = []
         for k, label in zip(order[task.key], "АБВ"[: len(names)], strict=True):
             output = outputs[k][task.key]
-            articles.append(_variant(output, label, task.key, names[k]))
-            if suite != "classic" and output and (flags := writing.flags(task.key, output)):
+            articles.append(_variant(output, label, task.key, names[k], claims=claims))
+            if (
+                suite != "classic"
+                and output
+                and output["action"] == "write"
+                and (flags := writing.flags(task.key, output))
+            ):
                 notes = ", ".join(writing.LABELS[flag] for flag in flags)
                 hints.append(f"<li>Вариант {label} · {escape(notes)}</li>")
         tips = f"<ul>{''.join(hints)}</ul>" if hints else ""
         hidden = " data-new hidden" if len(sections) >= first else ""
-        sections.append(f"""<section{hidden}>
+        target = " data-confirmed" if claims and not s.defer else ""
+        sections.append(f"""<section{hidden}{target}>
           <h2>Сюжет {task.key[-2:]} <small>{s.languages.upper()}</small></h2>
           <ol><li>{escape(s.first)}</li><li>{escape(s.second)}</li></ol>
           <details><summary>Что проверить</summary><p>{escape(s.check)}</p>{tips}</details>
@@ -87,6 +98,7 @@ def sheet(
         template.replace("@@ID@@", identity)
         .replace("@@COUNT@@", str(len(sections)))
         .replace("@@FIRST@@", str(first))
+        .replace("@@NEW@@", str(len(sections) - first))
         .replace("@@COLUMNS@@", str(len(names)))
         .replace("@@SHOW@@", "методы" if paired else "модели")
         .replace("@@TITLE@@", "Какой текст лучше?" if paired else "Кому доверить заметку?")

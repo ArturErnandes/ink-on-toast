@@ -291,3 +291,49 @@ Read the files under `data/llm/results/editorial-01/` in this order.
 3. Use `report.md` for changes in abstentions, format errors, timing and memory.
    The run time excludes reused requests. The method comparison includes the
    original control times. `memory.csv` records the same counters as stage two.
+
+### Stage four · compare two reviewers on the same drafts
+
+This offline trial keeps the writer, Qwen3.5 4B Q3_K_S weights and memory guard
+from stage three. It uses fictional stories only. Keep the completed
+`editorial-01/checkpoint.json` on the Pi. The HTML reports alone cannot resume a trial.
+
+Run the first command to build the image and validate the previous series.
+If a viewer starts the trial, skip the second command.
+
+```sh
+sh tests/check_llm.sh check --suite factcheck --baseline editorial-01
+sh tests/check_llm.sh start --suite factcheck --name factcheck-01 --baseline editorial-01
+sh tests/check_llm.sh status
+```
+
+The first command reads all 24 controls without starting inference or creating a
+new checkpoint. `CONTROL OK` shows the number of drafts and historical errors.
+An old reviewer format error is a valid outcome when the original draft is intact.
+An empty selection skips the story for both methods. A missing step, damaged
+draft or incompatible model configuration stops the import.
+
+On first start, the runner copies the selections, original drafts and previous
+review steps into `data/llm/results/factcheck-01/`. It leaves earlier runs untouched.
+Only the new reviewer runs on those 24 stories. On eight new pairs, the two
+reviewers share a single selection and first draft. Each can revise that draft
+once. The new reviewer sees neither the earlier review and revision nor the
+answer key. It checks the event separately from the headline and each sentence,
+cites source fragments by letter and returns a fixed issue code for each part.
+Numbers, references and basic format also have deterministic checks. A remaining
+issue after one revision and a fresh check puts the story on hold.
+
+To try two pairs first, use `probe` in place of `start` with the same options.
+Repeat the start command after an interruption. The runner restores the last
+saved request and the blind order from the new checkpoint. It only needs the
+original folder on first import. Use a different `factcheck-` name for a fresh run.
+
+1. Grade `blind.html` before revealing the methods. The two groups have separate
+   scores. Only confirmed stories with a written response graded ready or needing
+   a light edit count towards the quality goal. A correct refusal earns no writing credit.
+2. Inspect `audit.html` for each decision, the shared draft, cited passages,
+   issue codes and both revisions. A hold stays out of the final text.
+3. Read `report.md` for coverage, missed confirmed stories, rumors, format errors,
+   elapsed request time and memory. Held confirmed stories count as misses.
+   The exit status and live error count exclude failures imported from stage three.
+   The reader must check factual accuracy, source quality and Russian prose.

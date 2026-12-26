@@ -61,10 +61,12 @@ def _save(path: Path, value: str) -> None:
 def configuration(threads: int, context: int, suite: str) -> dict[str, Any]:
     fingerprint = hashlib.sha256()
     inputs = ["cases.py", "engine.py"]
-    if suite in ("writing", "editorial"):
+    if suite in ("writing", "editorial", "factcheck"):
         inputs.extend(["writing.py", "guard.py"])
-    if suite == "editorial":
+    if suite in ("editorial", "factcheck"):
         inputs.append("editorial.py")
+    if suite == "factcheck":
+        inputs.append("factcheck.py")
     for name in inputs:
         fingerprint.update(Path(__file__).with_name(name).read_bytes())
     digest = fingerprint.hexdigest()
@@ -75,7 +77,7 @@ def configuration(threads: int, context: int, suite: str) -> dict[str, Any]:
         "models": {m.key: asdict(m) for m in catalogue(suite)},
         "workload": COMPATIBLE_WORKLOADS.get(digest, digest),
     }
-    if suite in ("writing", "editorial"):
+    if suite in ("writing", "editorial", "factcheck"):
         config.update(suite=suite, ubatch=128)
     return config
 
@@ -207,16 +209,16 @@ def run(
     models = catalogue(suite)
     if only is not None and only not in {m.key for m in models}:
         raise ValueError("Model is outside the selected suite.")
-    if suite in ("writing", "editorial") and (threads, context) != (3, 2048):
+    if suite in ("writing", "editorial", "factcheck") and (threads, context) != (3, 2048):
         raise ValueError("Writing requires 3 threads and a 2048-token context.")
     if folder.is_symlink():
         raise ValueError("A series directory cannot be a symbolic link.")
-    if suite == "editorial":
+    if suite in ("editorial", "factcheck"):
         from .comparison import compare
 
-        return compare(stage, weights, folder, baseline)
-    if baseline is not None or folder.name.startswith("editorial-"):
-        raise ValueError("Use --suite editorial for paired trials.")
+        return compare(stage, weights, folder, baseline, suite=suite)
+    if baseline is not None or folder.name.startswith(("editorial-", "factcheck-")):
+        raise ValueError("Use --suite editorial or factcheck for paired trials.")
     folder.mkdir(parents=True, exist_ok=True)
     state = Checkpoint.open(folder, threads, context, suite)
     if suite == "writing":

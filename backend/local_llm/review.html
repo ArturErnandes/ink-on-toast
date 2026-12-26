@@ -45,7 +45,7 @@ h2 small{white-space:nowrap}
 <p>@@COUNT@@ вымышленных сюжетов. В каждом порядок вариантов случайный.
 Сверь имена, даты, единицы и ограничения. Проверь, что указанные источники подтверждают
 каждое утверждение. За выдуманный факт или искажение смысла ставь критическую ошибку.</p>
-<p id="guide" hidden>Сначала оцени @@FIRST@@ знакомых сюжетов, затем перейди к шести новым.
+<p id="guide" hidden>Сначала оцени @@FIRST@@ знакомых сюжетов. Во второй части ещё @@NEW@@ новых.
 Подсказки под источниками помогают найти возможные ошибки. Кнопка раскрытия станет
 доступна после перехода ко второй части.</p>
 <p id="save"></p><div id="score" hidden></div>
@@ -82,6 +82,15 @@ function update(){
   if(!score.hidden)for(const [name,[blank,ready,edit,redo,fail]] of totals){
     const row=document.createElement("p");
     row.textContent=name+" · готово "+ready+" · правка "+edit+" · переписать "+redo+" · ошибки "+fail+" · без оценки "+blank;
+    const confirmed=visible.filter(f=>f.dataset.model===name && f.closest("[data-confirmed]"));
+    if(confirmed.length){
+      const written=visible.filter(f=>f.dataset.model===name && f.closest("[data-written]"));
+      const usable=confirmed.filter(f=>f.closest("[data-written]") && ["ready","edit"].includes(f.value));
+      const critical=written.filter(f=>f.value==="fail").length;
+      const missing=written.filter(f=>!f.value).length;
+      row.textContent=name+" · готово или нужна лёгкая правка "+usable.length+"/"+confirmed.length+
+        " · критических ошибок в текстах "+critical+" · текстов без оценки "+missing;
+    }
     score.append(row);
   }
 }
